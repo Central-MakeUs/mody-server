@@ -37,6 +37,7 @@ import cmc.mody.mypage.application.MypageService.ProfileUpdateCommand;
 import cmc.mody.mypage.application.MypageService.ProfileUpdateResult;
 import cmc.mody.mypage.application.MypageService.ScheduleUpdateCommand;
 import cmc.mody.mypage.application.MypageService.ScheduleUpdateResult;
+import cmc.mody.mypage.application.MypageService.TargetWeightUpdateResult;
 import cmc.mody.mypage.application.MypageService.WeightCreateCommand;
 import cmc.mody.mypage.application.MypageService.WeightCreateResult;
 import cmc.mody.mypage.application.MypageService.WeightHistoryResult;
@@ -140,6 +141,60 @@ class MypageControllerDocsTest {
                     ))
                     .build())
             ));
+    }
+
+    @Test
+    void updateTargetWeight() throws Exception {
+        given(tokenProvider.getMemberIdByAccessToken("access-token")).willReturn(1L);
+        given(mypageService.updateTargetWeight(eq(1L), any(BigDecimal.class)))
+            .willReturn(new TargetWeightUpdateResult(new BigDecimal("55.50")));
+
+        mockMvc.perform(patch("/api/v1/mypage/target-weight")
+                .header("Authorization", "Bearer access-token")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {
+                      "targetWeightKg": 55.5
+                    }
+                    """))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.result.targetWeightKg").value(55.5))
+            .andDo(document("mypage-target-weight-update",
+                resource(ResourceSnippetParameters.builder()
+                    .tag("Mypage")
+                    .summary("목표 체중 변경")
+                    .description(MYPAGE_DESCRIPTION + """
+
+                        목표 체중만 바꾼다. 체중 기록은 추가하지 않는다.
+                        변경 후 체중 요약 조회(`GET /api/v1/mypage/weights`)의 targetWeightKg에 반영된다.
+                        - MEMBER306: 목표 체중이 없거나 20kg 미만, 300kg 초과, 소수점 셋째 자리 이상
+                        """)
+                    .requestFields(
+                        fieldWithPath("targetWeightKg")
+                            .type(JsonFieldType.NUMBER)
+                            .description("목표 체중 kg. 필수, 20.0 이상 300.0 이하, 소수점 둘째 자리까지")
+                    )
+                    .responseFields(commonResponseFields(
+                        fieldWithPath("result.targetWeightKg").type(JsonFieldType.NUMBER).description("바뀐 목표 체중 kg")
+                    ))
+                    .build())
+            ));
+    }
+
+    @Test
+    void updateTargetWeightRejectsOutOfRange() throws Exception {
+        given(tokenProvider.getMemberIdByAccessToken("access-token")).willReturn(1L);
+
+        mockMvc.perform(patch("/api/v1/mypage/target-weight")
+                .header("Authorization", "Bearer access-token")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {
+                      "targetWeightKg": 301
+                    }
+                    """))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.code").value("MEMBER306"));
     }
 
     @Test

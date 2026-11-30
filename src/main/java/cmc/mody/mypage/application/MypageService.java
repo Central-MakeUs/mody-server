@@ -144,6 +144,14 @@ public class MypageService {
         return new WeightHistoryResult(startWeightKg, currentWeightKg, member.getTargetWeightKg());
     }
 
+    /** 목표 체중만 바꾼다. 온보딩 체중 설정과 달리 체중 기록은 추가하지 않는다. */
+    @Transactional
+    public TargetWeightUpdateResult updateTargetWeight(Long memberId, BigDecimal targetWeightKg) {
+        Member member = getMember(memberId);
+        member.updateTargetWeight(targetWeightKg);
+        return new TargetWeightUpdateResult(member.getTargetWeightKg());
+    }
+
     @Transactional
     public WeightCreateResult createWeight(Long memberId, WeightCreateCommand command) {
         getMember(memberId);
@@ -444,6 +452,9 @@ public class MypageService {
     }
 
     public record WeightCreateCommand(LocalDate recordedOn, BigDecimal weightKg) {
+    }
+
+    public record TargetWeightUpdateResult(BigDecimal targetWeightKg) {
     }
 
     public record WeightCreateResult(

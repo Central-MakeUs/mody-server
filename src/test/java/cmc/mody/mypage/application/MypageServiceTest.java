@@ -340,6 +340,20 @@ class MypageServiceTest {
     }
 
     @Test
+    @DisplayName("목표 체중만 바꾸고 체중 기록은 추가하지 않는다.")
+    void updateTargetWeight() {
+        MypageService service = service();
+        Member member = member();
+        given(memberRepository.findById(1L)).willReturn(Optional.of(member));
+
+        MypageService.TargetWeightUpdateResult result = service.updateTargetWeight(1L, new BigDecimal("55.50"));
+
+        assertThat(result.targetWeightKg()).isEqualByComparingTo("55.50");
+        assertThat(member.getTargetWeightKg()).isEqualByComparingTo("55.50");
+        then(weightRecordRepository).shouldHaveNoInteractions();
+    }
+
+    @Test
     @DisplayName("체중 기록이 없으면 시작 체중과 현재 체중은 비어있다.")
     void getWeightHistoryWithoutWeightRecords() {
         MypageService service = service();
