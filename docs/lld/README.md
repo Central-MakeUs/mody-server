@@ -45,3 +45,4 @@
 | [LLD-0038](LLD-0038-async-image-variants.md) | 기록 사진 축소본 비동기 생성 | Accepted | #289 |
 | [LLD-0039](LLD-0039-admin-comments-groups.md) | 관리 화면 댓글 · 댓글 신고 · 그룹 페이지 | Accepted | #292 |
 | [LLD-0040](LLD-0040-report-slack-pipeline.md) | 신고 접수 Slack 알림과 Slack에서 숨김 · 기각 | Review | #298 |
+| [LLD-0041](LLD-0041-mypage-target-weight-notice-feedback.md) | 마이페이지 목표 체중 변경 · 공지사항 · 의견 보내기 | Review | #303 |

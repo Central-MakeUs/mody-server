@@ -39,6 +39,8 @@ public enum ErrorStatus implements BaseCode {
     MYPAGE_VALIDATION_FAILED(400, "MYPAGE301", "마이페이지 입력값이 올바르지 않습니다."),
     MYPAGE_SOCIAL_ACCOUNT_NOT_FOUND(404, "MYPAGE302", "소셜 계정 정보를 찾을 수 없습니다."),
     MYPAGE_PROFILE_IMAGE_INVALID(400, "MYPAGE303", "프로필 이미지는 profile 도메인으로 발급된 이미지 키여야 합니다."),
+    MYPAGE_FEEDBACK_INVALID(400, "MYPAGE304", "의견 유형을 고르고 내용을 1자 이상 1000자 이하로 입력해야 합니다."),
+    NOTICE_NOT_FOUND(404, "NOTICE302", "공지사항을 찾을 수 없습니다."),
     RECORD_VALIDATION_FAILED(400, "RECORD301", "기록 입력값이 올바르지 않습니다."),
     RECORD_NOT_FOUND(404, "RECORD302", "기록을 찾을 수 없습니다."),
     RECORD_GROUP_ID_INVALID(400, "RECORD303", "그룹 id는 양수로 입력해야 합니다."),
@@ -69,6 +71,7 @@ public enum ErrorStatus implements BaseCode {
     UPLOAD_STORAGE_OPERATION_FAILED(500, "UPLOAD305", "스토리지 이미지 처리에 실패했습니다."),
     ADMIN_ANNOUNCEMENT_QUIET_HOURS(400, "ADMIN301", "야간(21시~8시)에는 공지를 보낼 수 없습니다. 야간 발송을 허용해 주세요."),
     ADMIN_ANNOUNCEMENT_NO_RECIPIENT(400, "ADMIN302", "공지를 받을 회원이 없습니다."),
+    ADMIN_NOTICE_INVALID(400, "ADMIN303", "공지사항 제목은 1자 이상 100자 이하, 내용은 1자 이상 5000자 이하로 입력해야 합니다."),
     NOT_FOUND(404, "COMMON404", "리소스를 찾을 수 없습니다.");
 
     private final int httpStatus;

@@ -22,7 +22,8 @@ final class ValidationErrorStatusResolver {
         ErrorStatus.RECORD_MEAL_PAYLOAD_INVALID,
         ErrorStatus.RECORD_EXERCISE_PAYLOAD_INVALID,
         ErrorStatus.RECORD_EXERCISE_DURATION_INVALID,
-        ErrorStatus.RECORD_COMMENT_INVALID
+        ErrorStatus.RECORD_COMMENT_INVALID,
+        ErrorStatus.MYPAGE_FEEDBACK_INVALID
     );
 
     private static final Map<String, ErrorStatus> STATUS_BY_MESSAGE = Map.ofEntries(
@@ -66,7 +67,10 @@ final class ValidationErrorStatusResolver {
         Map.entry("운동 분은 59분 이하로 입력해주세요.", ErrorStatus.RECORD_EXERCISE_DURATION_INVALID),
         Map.entry("운동명은 30자 이하로 입력해주세요.", ErrorStatus.RECORD_EXERCISE_PAYLOAD_INVALID),
         Map.entry("댓글 내용을 입력해주세요.", ErrorStatus.RECORD_COMMENT_INVALID),
-        Map.entry("댓글은 500자 이하로 입력해주세요.", ErrorStatus.RECORD_COMMENT_INVALID)
+        Map.entry("댓글은 500자 이하로 입력해주세요.", ErrorStatus.RECORD_COMMENT_INVALID),
+        Map.entry("의견 유형은 필수입니다.", ErrorStatus.MYPAGE_FEEDBACK_INVALID),
+        Map.entry("의견 내용을 입력해주세요.", ErrorStatus.MYPAGE_FEEDBACK_INVALID),
+        Map.entry("의견은 1000자 이하로 입력해주세요.", ErrorStatus.MYPAGE_FEEDBACK_INVALID)
     );
 
     private ValidationErrorStatusResolver() {
