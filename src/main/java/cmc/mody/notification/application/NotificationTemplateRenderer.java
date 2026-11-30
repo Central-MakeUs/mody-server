@@ -45,9 +45,12 @@ public class NotificationTemplateRenderer {
             }
             case STEP_CHALLENGE_COMPLETED -> {
                 String destination = NotificationPayload.requireString(payload, "destination");
+                Object nextDestination = payload.get("nextDestination");
                 yield new NotificationTemplate(
                     destination + "까지 걸어가기 완료!",
-                    destination + "을 걸어서 방문하다니 멋진걸요?"
+                    nextDestination == null
+                        ? destination + "까지 함께 걸어오다니 멋진걸요?"
+                        : "다음 목적지 " + nextDestination + "까지 함께 걸어봐요!"
                 );
             }
             case WEEKLY_CHALLENGE_COMPLETED -> new NotificationTemplate(
