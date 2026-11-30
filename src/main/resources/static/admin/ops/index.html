@@ -25,6 +25,8 @@
           <a class="nav-item" data-view="groups" href="/admin/groups"><span class="nav-icon">◎</span>그룹 페이지</a>
           <a class="nav-item" data-view="reports" href="/admin/reports"><span class="nav-icon">⚑</span>신고 처리</a>
           <a class="nav-item" data-view="announcements" href="/admin/announcements"><span class="nav-icon">✉</span>공지 푸시</a>
+          <a class="nav-item" data-view="notices" href="/admin/notices"><span class="nav-icon">☰</span>공지사항</a>
+          <a class="nav-item" data-view="feedbacks" href="/admin/feedbacks"><span class="nav-icon">✎</span>의견함</a>
           <a class="nav-item" data-view="stats" href="/admin/stats"><span class="nav-icon">◔</span>통계</a>
           <a class="nav-item" data-view="audit" href="/admin/audit"><span class="nav-icon">⌘</span>작업 이력</a>
         </nav>
@@ -197,6 +199,71 @@
               </table>
             </div>
             <div class="load-more"><button id="announce-more" class="secondary-button" hidden>더 보기</button></div>
+          </section>
+
+          <!-- 공지사항 -->
+          <section data-panel="notices" hidden>
+            <div class="page-heading">
+              <div>
+                <p class="eyebrow">NOTICES</p>
+                <h1>공지사항 <span class="env-badge" data-env></span></h1>
+                <p>앱 마이페이지 공지사항에 보일 글을 쓰고 고쳐요. 등록 시각이 게시일이고, 푸시는 보내지 않아요.</p>
+              </div>
+            </div>
+            <form id="notice-form" class="filters announce-form">
+              <div class="filter-row">
+                <label class="search-label">제목 (최대 100자)<input name="title" maxlength="100" required placeholder="예: 서비스 이용약관 개정 안내" /></label>
+              </div>
+              <div class="filter-row">
+                <label class="search-label">내용 (최대 5000자, 줄바꿈 그대로 보여요)<textarea name="content" maxlength="5000" rows="8" required placeholder="안녕하세요, 모디 팀입니다."></textarea></label>
+              </div>
+              <div class="filter-row announce-actions">
+                <span id="notice-editing" class="filter-state"></span>
+                <button type="button" id="notice-cancel" class="secondary-button" hidden>수정 취소</button>
+                <button type="submit" id="notice-submit" class="primary-button">등록</button>
+              </div>
+            </form>
+            <p id="notice-message" class="message" role="status" aria-live="polite"></p>
+            <h2 class="section-title">게시 중인 공지사항</h2>
+            <div class="table-wrap">
+              <table class="ops-table">
+                <thead><tr><th>게시일</th><th>제목 / 내용</th><th>작성</th><th>수정</th><th></th></tr></thead>
+                <tbody id="notice-rows"></tbody>
+              </table>
+            </div>
+            <div class="load-more"><button id="notice-more" class="secondary-button" hidden>더 보기</button></div>
+          </section>
+
+          <!-- 의견함 -->
+          <section data-panel="feedbacks" hidden>
+            <div class="page-heading">
+              <div>
+                <p class="eyebrow">FEEDBACK</p>
+                <h1>의견함 <span class="env-badge" data-env></span></h1>
+                <p>앱 마이페이지 "모디에게 의견 보내기"로 들어온 의견이에요.</p>
+              </div>
+            </div>
+            <form id="feedback-filters" class="filters">
+              <div class="filter-row">
+                <label>유형
+                  <select name="type">
+                    <option value="">전체</option>
+                    <option value="IMPROVEMENT">개선했으면 하는 점</option>
+                    <option value="FEATURE_REQUEST">새로운 기능 제안</option>
+                    <option value="BUG">오류</option>
+                    <option value="OTHER">그 외 의견</option>
+                  </select>
+                </label>
+              </div>
+            </form>
+            <p id="feedback-message" class="message" role="status" aria-live="polite"></p>
+            <div class="table-wrap">
+              <table class="ops-table">
+                <thead><tr><th>시각</th><th>유형</th><th>내용</th><th>회원</th></tr></thead>
+                <tbody id="feedback-rows"></tbody>
+              </table>
+            </div>
+            <div class="load-more"><button id="feedback-more" class="secondary-button" hidden>더 보기</button></div>
           </section>
 
           <!-- 통계 -->

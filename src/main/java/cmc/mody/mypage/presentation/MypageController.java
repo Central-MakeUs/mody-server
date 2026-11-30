@@ -66,6 +66,18 @@ public class MypageController {
         return ApiResponse.created(WeightCreateResponse.from(result));
     }
 
+    @PatchMapping("/target-weight")
+    public ApiResponse<TargetWeightUpdateResponse> updateTargetWeight(
+        @Parameter(hidden = true) @CurrentMember Long memberId,
+        @Valid @RequestBody TargetWeightUpdateRequest request
+    ) {
+        MypageService.TargetWeightUpdateResult result = mypageService.updateTargetWeight(
+            memberId,
+            request.targetWeightKg()
+        );
+        return ApiResponse.ok(new TargetWeightUpdateResponse(result.targetWeightKg()));
+    }
+
     @GetMapping("/me")
     public ApiResponse<MyInfoResponse> getMyInfo(@Parameter(hidden = true) @CurrentMember Long memberId) {
         MypageService.MyInfoResult result = mypageService.getMyInfo(memberId);
@@ -170,6 +182,18 @@ public class MypageController {
         public WeightCreateCommand toCommand() {
             return new WeightCreateCommand(recordedOn, weightKg);
         }
+    }
+
+    public record TargetWeightUpdateRequest(
+        @NotNull(message = "목표 체중은 필수입니다.")
+        @DecimalMin(value = "20.0", message = "목표 체중은 20kg 이상이어야 합니다.")
+        @DecimalMax(value = "300.0", message = "목표 체중은 300kg 이하여야 합니다.")
+        @Digits(integer = 3, fraction = 2, message = "목표 체중은 소수점 둘째 자리까지 입력해주세요.")
+        BigDecimal targetWeightKg
+    ) {
+    }
+
+    public record TargetWeightUpdateResponse(BigDecimal targetWeightKg) {
     }
 
     public record WeightCreateResponse(
