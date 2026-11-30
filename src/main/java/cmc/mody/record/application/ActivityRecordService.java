@@ -288,7 +288,7 @@ public class ActivityRecordService {
             emojiId == null ? content : "",
             emojiId
         ));
-        notificationRequestService.requestCommentCreated(recordId, commentId, memberId, commenterNickname);
+        notificationRequestService.requestCommentCreated(recordId, groupId, commentId, memberId, commenterNickname);
         log.info("comment created commentId={} recordId={} groupId={} length={} emojiId={}",
             savedComment.getId(), recordId, groupId, savedComment.getContent().length(), savedComment.getEmojiId());
         return new CommentCreateResult(savedComment.getId(), recordId);
