@@ -47,11 +47,19 @@ public class NotificationRequestService {
         eventPublisher.publishEvent(event);
     }
 
-    public void requestCommentCreated(Long recordId, Long commentId, Long commenterMemberId, String nickname) {
+    /** groupId는 댓글이 작성된 그룹이다. 알림을 누르면 그 그룹의 기록 상세로 이동한다(#305). */
+    public void requestCommentCreated(
+        Long recordId,
+        Long groupId,
+        Long commentId,
+        Long commenterMemberId,
+        String nickname
+    ) {
         request(NotificationRequestedEvent.immediate(
             NotificationType.COMMENT_CREATED,
             Map.of(
                 "recordId", recordId,
+                "groupId", groupId,
                 "commentId", commentId,
                 "commenterMemberId", commenterMemberId,
                 "nickname", nickname
