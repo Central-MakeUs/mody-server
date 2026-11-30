@@ -22,6 +22,7 @@ import cmc.mody.grouping.infrastructure.repository.GroupMemberRepository;
 import cmc.mody.grouping.infrastructure.repository.ModyGroupRepository;
 import cmc.mody.member.domain.Member;
 import cmc.mody.member.infrastructure.repository.MemberRepository;
+import cmc.mody.notification.application.NotificationRequestService;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Comparator;
@@ -50,6 +51,7 @@ public class StepChallengeService {
     private final GroupChallengeRepository groupChallengeRepository;
     private final StepRecordRepository stepRecordRepository;
     private final ImageUrlResolver imageUrlResolver;
+    private final NotificationRequestService notificationRequestService;
 
     @Transactional(readOnly = true)
     public StepChallengeStatusResult getCurrentStepChallenge(Long memberId, Long groupId) {
@@ -73,13 +75,7 @@ public class StepChallengeService {
             .min(Comparator.comparingInt(StepChallengeDetail::getDisplayOrder))
             .map(detail -> challengesById.get(detail.getChallengeId()))
             .filter(java.util.Objects::nonNull)
-            .ifPresent(challenge -> groupChallengeRepository.save(new GroupChallenge(
-                idGenerator.nextId(),
-                groupId,
-                challenge.getId(),
-                LocalDate.now(),
-                OPEN_ENDED_DATE
-            )));
+            .ifPresent(challenge -> startStepChallenge(groupId, challenge.getId()));
     }
 
     @Transactional(readOnly = true)
@@ -172,6 +168,7 @@ public class StepChallengeService {
         Long groupId,
         StepChallengeChangeCommand command
     ) {
+        lockGroup(groupId);
         validateGroupMembership(memberId, groupId);
         Challenge challenge = getStepChallenge(command.challengeId());
         StepChallengeDetail detail = getStepChallengeDetail(challenge.getId());
@@ -188,6 +185,7 @@ public class StepChallengeService {
         Long groupId,
         StepRecordUpsertCommand command
     ) {
+        lockGroup(groupId);
         validateGroupMembership(memberId, groupId);
         GroupChallenge groupChallenge = getCurrentStepGroupChallenge(groupId);
         if (command.recordedOn().isBefore(groupChallenge.getStartsOn())) {
@@ -216,7 +214,7 @@ public class StepChallengeService {
         int currentStepCount = currentStepCount(groupChallenge);
         boolean completed = currentStepCount >= detail.getTargetStepCount();
         if (completed) {
-            groupChallenge.complete(LocalDateTime.now());
+            completeAndStartNext(groupChallenge, detail);
         }
         return new StepRecordUpsertResult(
             groupChallenge.getId(),
@@ -228,6 +226,35 @@ public class StepChallengeService {
         );
     }
 
+    private void completeAndStartNext(GroupChallenge groupChallenge, StepChallengeDetail detail) {
+        groupChallenge.complete(LocalDateTime.now());
+        Optional<StepChallengeDetail> nextDetail = getNextStepChallengeDetail(detail);
+        nextDetail.ifPresent(next -> startStepChallenge(groupChallenge.getGroupId(), next.getChallengeId()));
+        notificationRequestService.requestStepChallengeCompleted(
+            groupChallenge.getGroupId(),
+            groupChallenge.getId(),
+            detail.getDestination(),
+            nextDetail.map(StepChallengeDetail::getDestination).orElse(null)
+        );
+    }
+
+    private Optional<StepChallengeDetail> getNextStepChallengeDetail(StepChallengeDetail current) {
+        return stepChallengeDetailRepository.findByChallengeIdInAndDeletedAtIsNull(getStepChallengeIds())
+            .stream()
+            .filter(detail -> detail.getDisplayOrder() > current.getDisplayOrder())
+            .min(Comparator.comparingInt(StepChallengeDetail::getDisplayOrder));
+    }
+
+    private GroupChallenge startStepChallenge(Long groupId, Long challengeId) {
+        return groupChallengeRepository.save(new GroupChallenge(
+            idGenerator.nextId(),
+            groupId,
+            challengeId,
+            LocalDate.now(),
+            OPEN_ENDED_DATE
+        ));
+    }
+
     private StepChallengeChangeResult changeToNewChallenge(
         Long groupId,
         Challenge challenge,
@@ -235,13 +262,7 @@ public class StepChallengeService {
         Optional<GroupChallenge> currentGroupChallenge
     ) {
         currentGroupChallenge.ifPresent(groupChallenge -> groupChallenge.reset(LocalDateTime.now()));
-        GroupChallenge groupChallenge = groupChallengeRepository.save(new GroupChallenge(
-            idGenerator.nextId(),
-            groupId,
-            challenge.getId(),
-            LocalDate.now(),
-            OPEN_ENDED_DATE
-        ));
+        GroupChallenge groupChallenge = startStepChallenge(groupId, challenge.getId());
         return toChangeResult(groupChallenge, challenge, detail, 0);
     }
 
@@ -359,6 +380,14 @@ public class StepChallengeService {
                 stepChallengeIds,
                 GroupChallengeStatus.COMPLETED
             );
+    }
+
+    /**
+     * 트랜잭션의 첫 조회여야 한다. 잠금을 얻기 전에 일반 조회를 하면 MySQL REPEATABLE READ 에서
+     * 앞선 요청이 커밋한 걸음 수와 챌린지 상태를 보지 못한다. 그룹 존재 여부는 이어지는 검증에서 확인한다.
+     */
+    private void lockGroup(Long groupId) {
+        modyGroupRepository.findByIdForUpdate(groupId);
     }
 
     private void validateGroupMembership(Long memberId, Long groupId) {

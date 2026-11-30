@@ -38,6 +38,7 @@ import cmc.mody.grouping.infrastructure.repository.GroupMemberRepository;
 import cmc.mody.grouping.infrastructure.repository.ModyGroupRepository;
 import cmc.mody.member.domain.Member;
 import cmc.mody.member.infrastructure.repository.MemberRepository;
+import cmc.mody.notification.application.NotificationRequestService;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -77,6 +78,9 @@ class StepChallengeServiceTest {
 
     @Mock
     private StepRecordRepository stepRecordRepository;
+
+    @Mock
+    private NotificationRequestService notificationRequestService;
 
     @Captor
     private ArgumentCaptor<GroupChallenge> groupChallengeCaptor;
@@ -168,32 +172,21 @@ class StepChallengeServiceTest {
     }
 
     @Test
-    @DisplayName("일일 누적 걸음 수를 저장하고 목표에 도달하면 걸음수 챌린지를 완료 처리한다.")
-    void upsertDailyStepRecordAndCompleteChallenge() {
+    @DisplayName("목표에 도달하면 챌린지를 완료하고 다음 챌린지를 시작한 뒤 완료 알림을 요청한다.")
+    void upsertDailyStepRecordCompletesAndStartsNextChallenge() {
         StepChallengeService service = service();
         LocalDate today = LocalDate.now();
-        GroupChallenge groupChallenge = new GroupChallenge(
-            100L,
-            10L,
-            1L,
-            today.minusDays(1),
-            LocalDate.of(9999, 12, 31)
+        GroupChallenge groupChallenge = givenStepRecordReachingTarget(
+            today,
+            List.of(challenge(1L, "서울-인천"), challenge(2L, "서울-천안"), challenge(3L, "서울-대전"))
         );
-        givenValidGroupMembership();
-        givenStepChallenges(List.of(challenge(1L, "서울-인천")));
-        given(groupChallengeRepository.findByGroupIdAndChallengeIdInAndGroupChallengeStatusAndDeletedAtIsNull(
-            10L,
-            List.of(1L),
-            GroupChallengeStatus.IN_PROGRESS
-        )).willReturn(Optional.of(groupChallenge));
-        given(challengeRepository.findByIdAndChallengeTypeAndDeletedAtIsNull(1L, ChallengeType.STEP))
-            .willReturn(Optional.of(challenge(1L, "서울-인천")));
-        given(stepChallengeDetailRepository.findByChallengeIdAndDeletedAtIsNull(1L))
-            .willReturn(Optional.of(stepDetail(1L, "인천", 15_000)));
-        given(idGenerator.nextId()).willReturn(200L);
-        given(stepRecordRepository.findByGroupChallengeIdAndMemberIdAndRecordedOnAndDeletedAtIsNull(100L, 1L, today))
-            .willReturn(Optional.of(new StepRecord(200L, 100L, 1L, today, 8_200, StepSource.API)));
-        given(stepRecordRepository.sumStepCountByGroupChallengeId(100L)).willReturn(15_000L);
+        given(stepChallengeDetailRepository.findByChallengeIdInAndDeletedAtIsNull(List.of(1L, 2L, 3L)))
+            .willReturn(List.of(
+                stepDetail(3L, "대전", 300_000),
+                stepDetail(1L, "인천", 15_000),
+                stepDetail(2L, "천안", 200_000)
+            ));
+        given(idGenerator.nextId()).willReturn(200L, 300L);
 
         StepRecordUpsertResult result = service.upsertDailyStepRecord(
             1L,
@@ -205,6 +198,30 @@ class StepChallengeServiceTest {
             eq(200L), eq(100L), eq(1L), eq(today), eq(8_200), eq("API"), any(LocalDateTime.class));
         assertThat(groupChallenge.getGroupChallengeStatus()).isEqualTo(GroupChallengeStatus.COMPLETED);
         assertThat(result).isEqualTo(new StepRecordUpsertResult(100L, today, 8_200, 15_000, 15_000, true));
+        then(groupChallengeRepository).should().save(groupChallengeCaptor.capture());
+        assertThat(groupChallengeCaptor.getValue().getId()).isEqualTo(300L);
+        assertThat(groupChallengeCaptor.getValue().getChallengeId()).isEqualTo(2L);
+        assertThat(groupChallengeCaptor.getValue().getStartsOn()).isEqualTo(today);
+        assertThat(groupChallengeCaptor.getValue().getGroupChallengeStatus())
+            .isEqualTo(GroupChallengeStatus.IN_PROGRESS);
+        then(notificationRequestService).should().requestStepChallengeCompleted(10L, 100L, "인천", "천안");
+    }
+
+    @Test
+    @DisplayName("마지막 챌린지를 완료하면 새 챌린지를 만들지 않고 완료 알림만 요청한다.")
+    void upsertDailyStepRecordCompletesLastChallenge() {
+        StepChallengeService service = service();
+        LocalDate today = LocalDate.now();
+        GroupChallenge groupChallenge = givenStepRecordReachingTarget(today, List.of(challenge(1L, "서울-제주")));
+        given(stepChallengeDetailRepository.findByChallengeIdInAndDeletedAtIsNull(List.of(1L)))
+            .willReturn(List.of(stepDetail(1L, "인천", 15_000)));
+        given(idGenerator.nextId()).willReturn(200L);
+
+        service.upsertDailyStepRecord(1L, 10L, new StepRecordUpsertCommand(today, 8_200));
+
+        assertThat(groupChallenge.getGroupChallengeStatus()).isEqualTo(GroupChallengeStatus.COMPLETED);
+        then(groupChallengeRepository).should(never()).save(any());
+        then(notificationRequestService).should().requestStepChallengeCompleted(10L, 100L, "인천", null);
     }
 
     @Test
@@ -522,6 +539,31 @@ class StepChallengeServiceTest {
                 assertThat(exception.getStatus()).isEqualTo(ErrorStatus.GROUP_MEMBER_NOT_FOUND));
     }
 
+    private GroupChallenge givenStepRecordReachingTarget(LocalDate today, List<Challenge> challenges) {
+        GroupChallenge groupChallenge = new GroupChallenge(
+            100L,
+            10L,
+            1L,
+            today.minusDays(1),
+            LocalDate.of(9999, 12, 31)
+        );
+        givenValidGroupMembership();
+        givenStepChallenges(challenges);
+        given(groupChallengeRepository.findByGroupIdAndChallengeIdInAndGroupChallengeStatusAndDeletedAtIsNull(
+            10L,
+            challenges.stream().map(Challenge::getId).toList(),
+            GroupChallengeStatus.IN_PROGRESS
+        )).willReturn(Optional.of(groupChallenge));
+        given(challengeRepository.findByIdAndChallengeTypeAndDeletedAtIsNull(1L, ChallengeType.STEP))
+            .willReturn(Optional.of(challenges.get(0)));
+        given(stepChallengeDetailRepository.findByChallengeIdAndDeletedAtIsNull(1L))
+            .willReturn(Optional.of(stepDetail(1L, "인천", 15_000)));
+        given(stepRecordRepository.findByGroupChallengeIdAndMemberIdAndRecordedOnAndDeletedAtIsNull(100L, 1L, today))
+            .willReturn(Optional.of(new StepRecord(200L, 100L, 1L, today, 8_200, StepSource.API)));
+        given(stepRecordRepository.sumStepCountByGroupChallengeId(100L)).willReturn(15_000L);
+        return groupChallenge;
+    }
+
     private StepChallengeService service() {
         return new StepChallengeService(
             idGenerator,
@@ -532,7 +574,8 @@ class StepChallengeServiceTest {
             stepChallengeDetailRepository,
             groupChallengeRepository,
             stepRecordRepository,
-            new ImageUrlResolver(new UploadProperties())
+            new ImageUrlResolver(new UploadProperties()),
+            notificationRequestService
         );
     }
 
