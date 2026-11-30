@@ -37,7 +37,11 @@ class NotificationTemplateRendererTest {
         assertThat(renderer.render(NotificationType.BUDDY_NUDGE, Map.of("nickname", "예은")).content())
             .isEqualTo("예은님의 응원을 받고 얼른 기록해주세요!");
         assertThat(renderer.render(NotificationType.STEP_CHALLENGE_COMPLETED, Map.of("destination", "수원")).content())
-            .isEqualTo("수원을 걸어서 방문하다니 멋진걸요?");
+            .isEqualTo("수원까지 함께 걸어오다니 멋진걸요?");
+        assertThat(renderer.render(
+            NotificationType.STEP_CHALLENGE_COMPLETED,
+            Map.of("destination", "인천", "nextDestination", "천안")
+        )).isEqualTo(new NotificationTemplate("인천까지 걸어가기 완료!", "다음 목적지 천안까지 함께 걸어봐요!"));
         assertThat(renderer.render(NotificationType.WEEKLY_CHALLENGE_COMPLETED, Map.of("groupName", "2키로만")).title())
             .isEqualTo("이번 주 챌린지 완료!");
         assertThat(renderer.render(NotificationType.WEEKLY_CHALLENGE_COMPLETED, Map.of("groupName", "2키로만")).content())

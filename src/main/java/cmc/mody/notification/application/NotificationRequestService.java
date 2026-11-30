@@ -7,6 +7,7 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.ZoneId;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import org.springframework.context.ApplicationEventPublisher;
@@ -142,6 +143,26 @@ public class NotificationRequestService {
                 "groupId", groupId,
                 "groupName", groupName
             ),
+            "CHALLENGE",
+            groupChallengeId
+        ));
+    }
+
+    public void requestStepChallengeCompleted(
+        Long groupId,
+        Long groupChallengeId,
+        String destination,
+        String nextDestination
+    ) {
+        Map<String, Object> payload = new HashMap<>();
+        payload.put("groupId", groupId);
+        payload.put("destination", destination);
+        if (nextDestination != null) {
+            payload.put("nextDestination", nextDestination);
+        }
+        request(NotificationRequestedEvent.immediate(
+            NotificationType.STEP_CHALLENGE_COMPLETED,
+            payload,
             "CHALLENGE",
             groupChallengeId
         ));
