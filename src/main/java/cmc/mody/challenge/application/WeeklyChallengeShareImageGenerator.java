@@ -38,9 +38,10 @@ public class WeeklyChallengeShareImageGenerator {
     private static final int TITLE_MAX_WIDTH = scaled(354);
     private static final int GRID_X = scaled(24);
     private static final int GRID_Y = scaled(125);
-    private static final int CELL_SIZE = scaled(172);
-    private static final int CELL_GAP = scaled(10);
-    private static final int CELL_RADIUS = scaled(12);
+    private static final int GRID_WIDTH = scaled(354);
+    private static final int GRID_HEIGHT = scaled(718);
+    private static final int GRID_RADIUS = scaled(24);
+    private static final int MAX_SINGLE_COLUMN_COUNT = 4;
     private static final int AVATAR_SIZE = scaled(30);
     private static final int AVATAR_MARGIN = scaled(16);
     private static final int PARTICIPANT_GAP = scaled(4);
@@ -72,6 +73,8 @@ public class WeeklyChallengeShareImageGenerator {
             configure(graphics);
             drawBackground(graphics);
             drawTitle(graphics, title);
+            graphics.setClip(new RoundRectangle2D.Double(
+                GRID_X, GRID_Y, GRID_WIDTH, GRID_HEIGHT, GRID_RADIUS, GRID_RADIUS));
             for (int index = 0; index < sources.size(); index++) {
                 drawTile(graphics, sources.get(index), gridSize, index);
             }
@@ -85,15 +88,10 @@ public class WeeklyChallengeShareImageGenerator {
         if (imageCount <= 0) {
             return new GridSize(0, 0);
         }
-        if (imageCount == 1) {
-            return new GridSize(1, 1);
+        if (imageCount <= MAX_SINGLE_COLUMN_COUNT) {
+            return new GridSize(imageCount, 1);
         }
-        if (imageCount <= 8) {
-            return new GridSize(Math.min(4, (int) Math.ceil(imageCount / 2.0)), 2);
-        }
-        int columns = (int) Math.ceil(Math.sqrt(imageCount));
-        int rows = (int) Math.ceil((double) imageCount / columns);
-        return new GridSize(rows, columns);
+        return new GridSize((imageCount + 1) / 2, 2);
     }
 
     private void configure(Graphics2D graphics) {
@@ -121,39 +119,29 @@ public class WeeklyChallengeShareImageGenerator {
     private void drawTile(Graphics2D graphics, ShareImageSource source, GridSize gridSize, int index) {
         int row = index / gridSize.columns();
         int column = index % gridSize.columns();
-        int x = GRID_X + column * (CELL_SIZE + CELL_GAP);
-        int y = GRID_Y + row * (CELL_SIZE + CELL_GAP);
-        Shape previousClip = graphics.getClip();
-        RoundRectangle2D tile = new RoundRectangle2D.Double(x, y, CELL_SIZE, CELL_SIZE, CELL_RADIUS, CELL_RADIUS);
-        graphics.setClip(tile);
-        graphics.drawImage(
-            crop(sourceImage(source), source.cropRegion()),
-            x,
-            y,
-            CELL_SIZE,
-            CELL_SIZE,
-            null
-        );
-        graphics.setClip(previousClip);
+        // 칸 경계를 누적 비율로 계산해 반올림 틈이 생기지 않게 한다.
+        int x = GRID_X + column * GRID_WIDTH / gridSize.columns();
+        int y = GRID_Y + row * GRID_HEIGHT / gridSize.rows();
+        int width = GRID_X + (column + 1) * GRID_WIDTH / gridSize.columns() - x;
+        int height = GRID_Y + (row + 1) * GRID_HEIGHT / gridSize.rows() - y;
 
-        drawTopScrim(graphics, x, y);
-        drawParticipant(graphics, source, x, y);
+        BufferedImage photo = crop(sourceImage(source), source.cropRegion(), (double) width / height);
+        graphics.drawImage(photo, x, y, width, height, null);
+
+        drawTopScrim(graphics, x, y, width);
+        drawParticipant(graphics, source, x, y, width);
     }
 
     private BufferedImage sourceImage(ShareImageSource source) {
         return readImage(source.imageBytes());
     }
 
-    private void drawTopScrim(Graphics2D graphics, int x, int y) {
-        Shape previousClip = graphics.getClip();
-        RoundRectangle2D tile = new RoundRectangle2D.Double(x, y, CELL_SIZE, CELL_SIZE, CELL_RADIUS, CELL_RADIUS);
-        graphics.setClip(tile);
+    private void drawTopScrim(Graphics2D graphics, int x, int y, int width) {
         graphics.setPaint(new GradientPaint(x, y, new Color(0, 0, 0, 153), x, y + scaled(90), new Color(0, 0, 0, 0)));
-        graphics.fillRect(x, y, CELL_SIZE, scaled(90));
-        graphics.setClip(previousClip);
+        graphics.fillRect(x, y, width, scaled(90));
     }
 
-    private void drawParticipant(Graphics2D graphics, ShareImageSource source, int x, int y) {
+    private void drawParticipant(Graphics2D graphics, ShareImageSource source, int x, int y, int width) {
         int avatarX = x + AVATAR_MARGIN;
         int avatarY = y + AVATAR_MARGIN;
         drawAvatar(graphics, source, avatarX, avatarY);
@@ -163,7 +151,7 @@ public class WeeklyChallengeShareImageGenerator {
         String nickname = trimText(
             graphics,
             source.nickname(),
-            CELL_SIZE - AVATAR_MARGIN * 2 - AVATAR_SIZE - PARTICIPANT_GAP
+            width - AVATAR_MARGIN * 2 - AVATAR_SIZE - PARTICIPANT_GAP
         );
         graphics.drawString(
             nickname,
@@ -219,25 +207,36 @@ public class WeeklyChallengeShareImageGenerator {
         return source.getSubimage(x, y, size, size);
     }
 
-    private BufferedImage crop(BufferedImage source, ImageCropRegion cropRegion) {
+    /** 사용자가 고른 영역(없으면 전체)의 중앙을 칸의 가로세로 비율에 맞게 자른다. */
+    private BufferedImage crop(BufferedImage source, ImageCropRegion cropRegion, double targetRatio) {
+        BufferedImage selected = select(source, cropRegion);
+        int width = selected.getWidth();
+        int height = selected.getHeight();
+        if ((double) width / height > targetRatio) {
+            width = Math.max(1, (int) Math.round(height * targetRatio));
+        } else {
+            height = Math.max(1, (int) Math.round(width / targetRatio));
+        }
+        return selected.getSubimage(
+            (selected.getWidth() - width) / 2, (selected.getHeight() - height) / 2, width, height);
+    }
+
+    private BufferedImage select(BufferedImage source, ImageCropRegion cropRegion) {
         if (cropRegion == null) {
-            return cropSquare(source);
+            return source;
         }
         int x = cropRegion.x().multiply(BigDecimal.valueOf(source.getWidth())).intValue();
         int y = cropRegion.y().multiply(BigDecimal.valueOf(source.getHeight())).intValue();
         int width = cropRegion.width().multiply(BigDecimal.valueOf(source.getWidth())).intValue();
         int height = cropRegion.height().multiply(BigDecimal.valueOf(source.getHeight())).intValue();
         if (width <= 0 || height <= 0) {
-            return cropSquare(source);
+            return source;
         }
         x = Math.max(0, Math.min(x, source.getWidth() - 1));
         y = Math.max(0, Math.min(y, source.getHeight() - 1));
         width = Math.min(width, source.getWidth() - x);
         height = Math.min(height, source.getHeight() - y);
-        int size = Math.min(width, height);
-        int squareX = x + (width - size) / 2;
-        int squareY = y + (height - size) / 2;
-        return source.getSubimage(squareX, squareY, size, size);
+        return source.getSubimage(x, y, width, height);
     }
 
     private String trimText(Graphics2D graphics, String value, int maxWidth) {

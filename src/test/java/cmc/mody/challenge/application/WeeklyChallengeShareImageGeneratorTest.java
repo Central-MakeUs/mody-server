@@ -56,6 +56,13 @@ class WeeklyChallengeShareImageGeneratorTest {
     }
 
     @Test
+    void calculateGridSizeStacksUpToFourPhotosInOneColumn() {
+        assertThat(generator.calculateGridSize(1)).isEqualTo(new WeeklyChallengeShareImageGenerator.GridSize(1, 1));
+        assertThat(generator.calculateGridSize(4)).isEqualTo(new WeeklyChallengeShareImageGenerator.GridSize(4, 1));
+        assertThat(generator.calculateGridSize(5)).isEqualTo(new WeeklyChallengeShareImageGenerator.GridSize(3, 2));
+    }
+
+    @Test
     void readImageAppliesExifOrientationBeforeCropping() throws IOException {
         BufferedImage image = quadrantImage();
         Map<Integer, List<Color>> expectedCornersByOrientation = Map.of(
