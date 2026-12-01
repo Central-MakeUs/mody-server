@@ -1,14 +1,40 @@
-# mody
+<div align="center">
 
-> 친구들과 함께하는 다이어트 습관, 모디
+<img src="docs/assets/mody-app-icon.png" alt="MODY 앱 아이콘" width="120" />
+
+# MODY 모디
+
+**친구들과 함께하는 다이어트 습관**
+
+[![App Store](https://img.shields.io/badge/App_Store-다운로드-0D96F6?style=for-the-badge&logo=appstore&logoColor=white)](https://apps.apple.com/kr/app/id6785124295)
+[![Google Play](https://img.shields.io/badge/Google_Play-다운로드-34A853?style=for-the-badge&logo=googleplay&logoColor=white)](https://play.google.com/store/apps/details?id=com.makeus.mody)
+
+![Java](https://img.shields.io/badge/Java_21-ED8B00?style=flat-square&logo=openjdk&logoColor=white)
+![Spring Boot](https://img.shields.io/badge/Spring_Boot_3.4-6DB33F?style=flat-square&logo=springboot&logoColor=white)
+![MySQL](https://img.shields.io/badge/MySQL_8-4479A1?style=flat-square&logo=mysql&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-2496ED?style=flat-square&logo=docker&logoColor=white)
+![Grafana](https://img.shields.io/badge/Grafana-F46800?style=flat-square&logo=grafana&logoColor=white)
+
+</div>
 
 모디는 친구들과 함께 식사, 운동, 체중 기록을 공유하며 다이어트 습관을 이어갈 수 있도록 돕는 서비스입니다.
 이 저장소는 모디의 Java/Spring Boot 기반 백엔드 API 서버입니다.
 
+## What's in MODY
+
+| | 기능 | 설명 |
+| :---: | --- | --- |
+| 👯 | 그룹 | 초대 코드로 친구를 모으고, 그룹 안에서 기록을 함께 봅니다 |
+| 🍚 | 식사·운동 기록 | 사진과 함께 기록하고 댓글·이모지로 응원합니다 |
+| ⚖️ | 체중 기록 | 목표 체중을 정하고 변화를 추적합니다 |
+| 👟 | 걸음수 챌린지 | 그룹원의 걸음을 모아 서울에서 인천, 부산, 제주까지 걸어갑니다 |
+| 📸 | 주간 챌린지 | 한 주 동안 사진으로 인증하고 공유 이미지를 만듭니다 |
+| 🔔 | 알림 | 친구의 기록, 댓글, 챌린지 완료를 푸시로 알려줍니다 |
+
 ## Design Documents
 
 - [ADR](docs/adr) (21건): 팀 논의 기반의 기술적 의사결정 기록
-- [LLD](docs/lld) (36건): 기능 단위 구현 설계와 정책 정리
+- [LLD](docs/lld) (40건): 기능 단위 구현 설계와 정책 정리
 
 ## How We Build
 
@@ -97,12 +123,17 @@ flowchart LR
 ```text
 src/main/java/cmc/mody
 ├── auth         # 소셜 로그인(Kakao, Apple, Google), JWT
+├── onboarding   # 가입 후 프로필·목표 체중 입력
 ├── member       # 회원, 프로필, 체중
+├── mypage       # 마이페이지, 목표 체중 변경
 ├── grouping     # 그룹, 초대 코드, 구성원
 ├── record       # 식사·운동 기록, 댓글
 ├── challenge    # 걸음 수·주간 챌린지, 인증, 공유 이미지
 ├── notification # 알림 생성·발송(FCM), 리마인더 스케줄러
-├── report       # 기록 신고
+├── share        # 초대 링크, 유니버설 링크·앱 링크
+├── notice       # 공지사항
+├── feedback     # 모디에게 의견 보내기
+├── report       # 기록·댓글 신고
 ├── admin        # 운영 콘솔 API
 └── common       # 공통 응답·예외, 업로드, ID 생성, 스케줄링
 ```
