@@ -4,9 +4,10 @@ import cmc.mody.common.api.exception.GeneralException;
 import cmc.mody.common.api.status.ErrorStatus;
 import cmc.mody.member.domain.Member;
 import cmc.mody.member.infrastructure.repository.MemberRepository;
+import cmc.mody.notice.application.dto.NoticeDetailResult;
+import cmc.mody.notice.application.dto.NoticeListResult;
 import cmc.mody.notice.domain.Notice;
 import cmc.mody.notice.infrastructure.repository.NoticeRepository;
-import java.time.LocalDateTime;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
@@ -26,27 +27,13 @@ public class NoticeService {
     public NoticeListResult getNotices(Long memberId, Long cursor, Integer size) {
         getMember(memberId);
         int pageSize = normalizeSize(size);
-        PageRequest page = PageRequest.of(0, pageSize + 1);
-        List<Notice> notices = cursor == null
-            ? noticeRepository.findByDeletedAtIsNullOrderByIdDesc(page)
-            : noticeRepository.findByDeletedAtIsNullAndIdLessThanOrderByIdDesc(cursor, page);
-        boolean hasNext = notices.size() > pageSize;
-        List<Notice> pageNotices = hasNext ? notices.subList(0, pageSize) : notices;
-        Long nextCursor = hasNext ? pageNotices.get(pageNotices.size() - 1).getId() : null;
-        return new NoticeListResult(
-            pageNotices.stream()
-                .map(notice -> new NoticeSummaryResult(notice.getId(), notice.getTitle(), notice.getCreatedAt()))
-                .toList(),
-            nextCursor,
-            hasNext
-        );
+        List<Notice> fetched = findNoticesBefore(cursor, pageSize + 1);
+        return NoticeListResult.of(fetched, pageSize);
     }
 
     public NoticeDetailResult getNotice(Long memberId, Long noticeId) {
         getMember(memberId);
-        Notice notice = noticeRepository.findByIdAndDeletedAtIsNull(noticeId)
-            .orElseThrow(() -> new GeneralException(ErrorStatus.NOTICE_NOT_FOUND));
-        return new NoticeDetailResult(notice.getId(), notice.getTitle(), notice.getContent(), notice.getCreatedAt());
+        return NoticeDetailResult.from(getNotice(noticeId));
     }
 
     private int normalizeSize(Integer size) {
@@ -56,18 +43,23 @@ public class NoticeService {
         return Math.min(size, MAX_SIZE);
     }
 
+    /** 최신순으로 cursor보다 앞선 공지를 limit개까지 찾는다. cursor가 없으면 처음부터 찾는다. */
+    private List<Notice> findNoticesBefore(Long cursor, int limit) {
+        PageRequest page = PageRequest.of(0, limit);
+        if (cursor == null) {
+            return noticeRepository.findByDeletedAtIsNullOrderByIdDesc(page);
+        }
+        return noticeRepository.findByDeletedAtIsNullAndIdLessThanOrderByIdDesc(cursor, page);
+    }
+
+    private Notice getNotice(Long noticeId) {
+        return noticeRepository.findByIdAndDeletedAtIsNull(noticeId)
+            .orElseThrow(() -> new GeneralException(ErrorStatus.NOTICE_NOT_FOUND));
+    }
+
     private Member getMember(Long memberId) {
         return memberRepository.findById(memberId)
             .filter(Member::isActive)
             .orElseThrow(() -> new GeneralException(ErrorStatus.MEMBER_NOT_FOUND));
-    }
-
-    public record NoticeListResult(List<NoticeSummaryResult> notices, Long nextCursor, boolean hasNext) {
-    }
-
-    public record NoticeSummaryResult(Long noticeId, String title, LocalDateTime publishedAt) {
-    }
-
-    public record NoticeDetailResult(Long noticeId, String title, String content, LocalDateTime publishedAt) {
     }
 }

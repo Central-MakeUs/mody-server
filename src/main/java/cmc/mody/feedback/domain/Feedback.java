@@ -1,5 +1,7 @@
 package cmc.mody.feedback.domain;
 
+import cmc.mody.common.api.exception.GeneralException;
+import cmc.mody.common.api.status.ErrorStatus;
 import cmc.mody.common.domain.BaseEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -28,10 +30,19 @@ public class Feedback extends BaseEntity {
     @Column(name = "content", nullable = false, length = CONTENT_MAX_LENGTH)
     private String content;
 
-    public Feedback(Long id, Long memberId, FeedbackType feedbackType, String content) {
+    private Feedback(Long id, Long memberId, FeedbackType feedbackType, String content) {
         super(id);
         this.memberId = memberId;
         this.feedbackType = feedbackType;
         this.content = content;
+    }
+
+    /** 내용은 앞뒤 공백을 지워 저장한다. 유형이 없거나 내용이 비었거나 너무 길면 거절한다. */
+    public static Feedback create(Long id, Long memberId, FeedbackType feedbackType, String rawContent) {
+        String content = rawContent == null ? "" : rawContent.strip();
+        if (feedbackType == null || content.isEmpty() || content.length() > CONTENT_MAX_LENGTH) {
+            throw new GeneralException(ErrorStatus.MYPAGE_FEEDBACK_INVALID);
+        }
+        return new Feedback(id, memberId, feedbackType, content);
     }
 }

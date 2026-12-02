@@ -8,6 +8,9 @@ import cmc.mody.common.api.exception.GeneralException;
 import cmc.mody.common.api.status.ErrorStatus;
 import cmc.mody.member.domain.Member;
 import cmc.mody.member.infrastructure.repository.MemberRepository;
+import cmc.mody.notice.application.dto.NoticeDetailResult;
+import cmc.mody.notice.application.dto.NoticeListResult;
+import cmc.mody.notice.application.dto.NoticeSummaryResult;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import org.junit.jupiter.api.BeforeEach;
@@ -40,14 +43,14 @@ class NoticeServiceTest {
         AdminNoticeService.Item deleted = adminNoticeService.create("지운 공지", "내용4", "admin@mody");
         adminNoticeService.delete(Long.parseLong(deleted.id()), "admin@mody");
 
-        NoticeService.NoticeListResult page = noticeService.getNotices(MEMBER_ID, null, 2);
-        assertThat(page.notices()).extracting(NoticeService.NoticeSummaryResult::title)
+        NoticeListResult page = noticeService.getNotices(MEMBER_ID, null, 2);
+        assertThat(page.notices()).extracting(NoticeSummaryResult::title)
             .containsExactly("셋째 공지", "둘째 공지");
         assertThat(page.hasNext()).isTrue();
         assertThat(page.nextCursor()).isEqualTo(Long.parseLong(second.id()));
 
-        NoticeService.NoticeListResult next = noticeService.getNotices(MEMBER_ID, page.nextCursor(), 2);
-        assertThat(next.notices()).extracting(NoticeService.NoticeSummaryResult::noticeId)
+        NoticeListResult next = noticeService.getNotices(MEMBER_ID, page.nextCursor(), 2);
+        assertThat(next.notices()).extracting(NoticeSummaryResult::noticeId)
             .containsExactly(Long.parseLong(first.id()));
         assertThat(next.hasNext()).isFalse();
         assertThat(next.nextCursor()).isNull();
@@ -60,7 +63,7 @@ class NoticeServiceTest {
         AdminNoticeService.Item created = adminNoticeService.create(" 약관 안내 ", "안녕하세요.\n모디 팀입니다.", "admin@mody");
         adminNoticeService.update(Long.parseLong(created.id()), "약관 개정 안내", "바뀐 내용\n둘째 줄", "editor@mody");
 
-        NoticeService.NoticeDetailResult detail = noticeService.getNotice(MEMBER_ID, Long.parseLong(created.id()));
+        NoticeDetailResult detail = noticeService.getNotice(MEMBER_ID, Long.parseLong(created.id()));
 
         assertThat(detail.title()).isEqualTo("약관 개정 안내");
         assertThat(detail.content()).isEqualTo("바뀐 내용\n둘째 줄");

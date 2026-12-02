@@ -3,8 +3,9 @@ package cmc.mody.feedback.application;
 import cmc.mody.common.api.exception.GeneralException;
 import cmc.mody.common.api.status.ErrorStatus;
 import cmc.mody.common.id.IdGenerator;
+import cmc.mody.feedback.application.dto.FeedbackCreateCommand;
+import cmc.mody.feedback.application.dto.FeedbackCreateResult;
 import cmc.mody.feedback.domain.Feedback;
-import cmc.mody.feedback.domain.FeedbackType;
 import cmc.mody.feedback.infrastructure.repository.FeedbackRepository;
 import cmc.mody.member.domain.Member;
 import cmc.mody.member.infrastructure.repository.MemberRepository;
@@ -23,24 +24,18 @@ public class FeedbackService {
 
     @Transactional
     public FeedbackCreateResult createFeedback(Long memberId, FeedbackCreateCommand command) {
-        memberRepository.findById(memberId)
-            .filter(Member::isActive)
-            .orElseThrow(() -> new GeneralException(ErrorStatus.MEMBER_NOT_FOUND));
-        String content = command.content() == null ? "" : command.content().strip();
-        if (command.feedbackType() == null || content.isEmpty() || content.length() > Feedback.CONTENT_MAX_LENGTH) {
-            throw new GeneralException(ErrorStatus.MYPAGE_FEEDBACK_INVALID);
-        }
+        getMember(memberId);
         Feedback feedback = feedbackRepository.save(
-            new Feedback(idGenerator.nextId(), memberId, command.feedbackType(), content)
+            Feedback.create(idGenerator.nextId(), memberId, command.feedbackType(), command.content())
         );
         log.info("feedback created feedbackId={} type={} length={}",
-            feedback.getId(), feedback.getFeedbackType(), content.length());
+            feedback.getId(), feedback.getFeedbackType(), feedback.getContent().length());
         return new FeedbackCreateResult(feedback.getId());
     }
 
-    public record FeedbackCreateCommand(FeedbackType feedbackType, String content) {
-    }
-
-    public record FeedbackCreateResult(Long feedbackId) {
+    private Member getMember(Long memberId) {
+        return memberRepository.findById(memberId)
+            .filter(Member::isActive)
+            .orElseThrow(() -> new GeneralException(ErrorStatus.MEMBER_NOT_FOUND));
     }
 }

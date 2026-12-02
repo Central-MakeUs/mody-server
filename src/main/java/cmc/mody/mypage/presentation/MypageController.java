@@ -3,16 +3,30 @@ package cmc.mody.mypage.presentation;
 import cmc.mody.auth.presentation.support.CurrentMember;
 import cmc.mody.common.api.ApiResponse;
 import cmc.mody.mypage.application.MypageService;
-import cmc.mody.mypage.application.MypageService.ProfileUpdateCommand;
-import cmc.mody.mypage.application.MypageService.NotificationSettingCommand;
-import cmc.mody.mypage.application.MypageService.ScheduleUpdateCommand;
-import cmc.mody.mypage.application.MypageService.WeightCreateCommand;
+import cmc.mody.mypage.application.dto.ExerciseScheduleCommand;
+import cmc.mody.mypage.application.dto.ExerciseScheduleResult;
+import cmc.mody.mypage.application.dto.GroupMemberListResult;
+import cmc.mody.mypage.application.dto.GroupMemberResult;
+import cmc.mody.mypage.application.dto.MealScheduleCommand;
+import cmc.mody.mypage.application.dto.MealScheduleResult;
+import cmc.mody.mypage.application.dto.MyInfoResult;
+import cmc.mody.mypage.application.dto.NotificationSettingCommand;
+import cmc.mody.mypage.application.dto.NotificationSettingResult;
+import cmc.mody.mypage.application.dto.ProfileResult;
+import cmc.mody.mypage.application.dto.ProfileUpdateCommand;
+import cmc.mody.mypage.application.dto.ProfileUpdateResult;
+import cmc.mody.mypage.application.dto.ScheduleUpdateCommand;
+import cmc.mody.mypage.application.dto.ScheduleUpdateResult;
+import cmc.mody.mypage.application.dto.TargetWeightUpdateResult;
+import cmc.mody.mypage.application.dto.WeightCreateCommand;
+import cmc.mody.mypage.application.dto.WeightCreateResult;
+import cmc.mody.mypage.application.dto.WeightHistoryResult;
 import cmc.mody.notification.domain.MealType;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import io.swagger.v3.oas.annotations.Parameter;
-import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
@@ -30,6 +44,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -38,7 +53,6 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -52,7 +66,7 @@ public class MypageController {
     public ApiResponse<WeightHistoryResponse> getWeightHistory(
         @Parameter(hidden = true) @CurrentMember Long memberId
     ) {
-        MypageService.WeightHistoryResult result = mypageService.getWeightHistory(memberId);
+        WeightHistoryResult result = mypageService.getWeightHistory(memberId);
         return ApiResponse.ok(WeightHistoryResponse.from(result));
     }
 
@@ -62,7 +76,7 @@ public class MypageController {
         @Parameter(hidden = true) @CurrentMember Long memberId,
         @Valid @RequestBody WeightCreateRequest request
     ) {
-        MypageService.WeightCreateResult result = mypageService.createWeight(memberId, request.toCommand());
+        WeightCreateResult result = mypageService.createWeight(memberId, request.toCommand());
         return ApiResponse.created(WeightCreateResponse.from(result));
     }
 
@@ -71,7 +85,7 @@ public class MypageController {
         @Parameter(hidden = true) @CurrentMember Long memberId,
         @Valid @RequestBody TargetWeightUpdateRequest request
     ) {
-        MypageService.TargetWeightUpdateResult result = mypageService.updateTargetWeight(
+        TargetWeightUpdateResult result = mypageService.updateTargetWeight(
             memberId,
             request.targetWeightKg()
         );
@@ -80,7 +94,7 @@ public class MypageController {
 
     @GetMapping("/me")
     public ApiResponse<MyInfoResponse> getMyInfo(@Parameter(hidden = true) @CurrentMember Long memberId) {
-        MypageService.MyInfoResult result = mypageService.getMyInfo(memberId);
+        MyInfoResult result = mypageService.getMyInfo(memberId);
         return ApiResponse.ok(MyInfoResponse.from(result));
     }
 
@@ -92,7 +106,7 @@ public class MypageController {
 
     @GetMapping("/profile")
     public ApiResponse<ProfileResponse> getProfile(@Parameter(hidden = true) @CurrentMember Long memberId) {
-        MypageService.ProfileResult result = mypageService.getProfile(memberId);
+        ProfileResult result = mypageService.getProfile(memberId);
         return ApiResponse.ok(ProfileResponse.from(result));
     }
 
@@ -101,7 +115,7 @@ public class MypageController {
         @Parameter(hidden = true) @CurrentMember Long memberId,
         @Valid @RequestBody ProfileUpdateRequest request
     ) {
-        MypageService.ProfileUpdateResult result = mypageService.updateProfile(memberId, request.toCommand());
+        ProfileUpdateResult result = mypageService.updateProfile(memberId, request.toCommand());
         return ApiResponse.ok(ProfileUpdateResponse.from(result));
     }
 
@@ -109,7 +123,7 @@ public class MypageController {
     public ApiResponse<NotificationSettingResponse> getNotificationSettings(
         @Parameter(hidden = true) @CurrentMember Long memberId
     ) {
-        MypageService.NotificationSettingResult result = mypageService.getNotificationSettings(memberId);
+        NotificationSettingResult result = mypageService.getNotificationSettings(memberId);
         return ApiResponse.ok(NotificationSettingResponse.from(result));
     }
 
@@ -118,7 +132,7 @@ public class MypageController {
         @Parameter(hidden = true) @CurrentMember Long memberId,
         @Valid @RequestBody NotificationSettingRequest request
     ) {
-        MypageService.NotificationSettingResult result = mypageService.updateNotificationSettings(
+        NotificationSettingResult result = mypageService.updateNotificationSettings(
             memberId,
             request.toCommand()
         );
@@ -130,7 +144,7 @@ public class MypageController {
         @Parameter(hidden = true) @CurrentMember Long memberId,
         @Valid @RequestBody ScheduleRequest request
     ) {
-        MypageService.ScheduleUpdateResult result = mypageService.updateSchedules(
+        ScheduleUpdateResult result = mypageService.updateSchedules(
             memberId,
             request.toCommand()
         );
@@ -142,7 +156,7 @@ public class MypageController {
         @Parameter(hidden = true) @CurrentMember Long memberId,
         @PathVariable Long groupId
     ) {
-        MypageService.GroupMemberListResult result = mypageService.getGroupMembers(memberId, groupId);
+        GroupMemberListResult result = mypageService.getGroupMembers(memberId, groupId);
         return ApiResponse.ok(GroupMemberListResponse.from(result));
     }
 
@@ -160,7 +174,7 @@ public class MypageController {
         BigDecimal currentWeightKg,
         BigDecimal targetWeightKg
     ) {
-        public static WeightHistoryResponse from(MypageService.WeightHistoryResult result) {
+        public static WeightHistoryResponse from(WeightHistoryResult result) {
             return new WeightHistoryResponse(
                 result.startWeightKg(),
                 result.currentWeightKg(),
@@ -202,7 +216,7 @@ public class MypageController {
         BigDecimal weightKg,
         BigDecimal changeFromPreviousKg
     ) {
-        public static WeightCreateResponse from(MypageService.WeightCreateResult result) {
+        public static WeightCreateResponse from(WeightCreateResult result) {
             return new WeightCreateResponse(
                 result.weightRecordId(),
                 result.recordedOn(),
@@ -221,7 +235,7 @@ public class MypageController {
         boolean groupOnboardingCompleted,
         boolean mainAccessible
     ) {
-        public static MyInfoResponse from(MypageService.MyInfoResult result) {
+        public static MyInfoResponse from(MyInfoResult result) {
             return new MyInfoResponse(
                 result.memberId(),
                 result.nickname(),
@@ -235,7 +249,7 @@ public class MypageController {
     }
 
     public record ProfileResponse(String loginType, String name, LocalDate birthDate) {
-        public static ProfileResponse from(MypageService.ProfileResult result) {
+        public static ProfileResponse from(ProfileResult result) {
             return new ProfileResponse(result.loginType(), result.name(), result.birthDate());
         }
     }
@@ -255,7 +269,7 @@ public class MypageController {
     }
 
     public record ProfileUpdateResponse(String nickname, LocalDate birthDate, String profileImageUrl) {
-        public static ProfileUpdateResponse from(MypageService.ProfileUpdateResult result) {
+        public static ProfileUpdateResponse from(ProfileUpdateResult result) {
             return new ProfileUpdateResponse(result.nickname(), result.birthDate(), result.profileImageUrl());
         }
     }
@@ -267,7 +281,7 @@ public class MypageController {
         List<MealScheduleItem> mealSchedules,
         List<ExerciseScheduleItem> exerciseSchedules
     ) {
-        public static NotificationSettingResponse from(MypageService.NotificationSettingResult result) {
+        public static NotificationSettingResponse from(NotificationSettingResult result) {
             return new NotificationSettingResponse(
                 result.recordReminderEnabled(),
                 result.commentNotificationEnabled(),
@@ -306,11 +320,11 @@ public class MypageController {
         public ExerciseScheduleItem {
         }
 
-        public MypageService.ExerciseScheduleCommand toCommand() {
-            return new MypageService.ExerciseScheduleCommand(dayOfWeek, time);
+        public ExerciseScheduleCommand toCommand() {
+            return new ExerciseScheduleCommand(dayOfWeek, time);
         }
 
-        public static ExerciseScheduleItem from(MypageService.ExerciseScheduleResult result) {
+        public static ExerciseScheduleItem from(ExerciseScheduleResult result) {
             return new ExerciseScheduleItem(result.dayOfWeek(), result.time());
         }
     }
@@ -330,11 +344,11 @@ public class MypageController {
             return skipped ? time == null : time != null;
         }
 
-        public MypageService.MealScheduleCommand toCommand() {
-            return new MypageService.MealScheduleCommand(mealType, time, skipped);
+        public MealScheduleCommand toCommand() {
+            return new MealScheduleCommand(mealType, time, skipped);
         }
 
-        public static MealScheduleItem from(MypageService.MealScheduleResult result) {
+        public static MealScheduleItem from(MealScheduleResult result) {
             return new MealScheduleItem(result.mealType(), result.time(), result.skipped());
         }
     }
@@ -375,7 +389,7 @@ public class MypageController {
         List<MealScheduleItem> mealSchedules,
         List<ExerciseScheduleItem> exerciseSchedules
     ) {
-        public static ScheduleResponse from(MypageService.ScheduleUpdateResult result) {
+        public static ScheduleResponse from(ScheduleUpdateResult result) {
             return new ScheduleResponse(
                 result.mealSchedules().stream()
                     .map(MealScheduleItem::from)
@@ -388,7 +402,7 @@ public class MypageController {
     }
 
     public record GroupMemberListResponse(List<GroupMemberResponse> members) {
-        public static GroupMemberListResponse from(MypageService.GroupMemberListResult result) {
+        public static GroupMemberListResponse from(GroupMemberListResult result) {
             return new GroupMemberListResponse(result.members().stream()
                 .map(GroupMemberResponse::from)
                 .toList());
@@ -396,7 +410,7 @@ public class MypageController {
     }
 
     public record GroupMemberResponse(Long memberId, String nickname, String profileImageUrl) {
-        public static GroupMemberResponse from(MypageService.GroupMemberResult result) {
+        public static GroupMemberResponse from(GroupMemberResult result) {
             return new GroupMemberResponse(result.memberId(), result.nickname(), result.profileImageUrl());
         }
     }
