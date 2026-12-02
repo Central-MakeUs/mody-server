@@ -1,12 +1,18 @@
 package cmc.mody.notification.application;
 
 import cmc.mody.common.id.IdGenerator;
+import cmc.mody.notification.application.dto.ExerciseReminderCommand;
+import cmc.mody.notification.application.dto.ExerciseReminderResult;
+import cmc.mody.notification.application.dto.ExerciseReminderUpdateResult;
+import cmc.mody.notification.application.dto.MealReminderCommand;
+import cmc.mody.notification.application.dto.MealReminderResult;
+import cmc.mody.notification.application.dto.NotificationFlagsCommand;
+import cmc.mody.notification.application.dto.NotificationPreferenceResult;
 import cmc.mody.notification.domain.ExerciseSchedule;
 import cmc.mody.notification.domain.MealType;
 import cmc.mody.notification.domain.NotificationSetting;
 import cmc.mody.notification.infrastructure.repository.ExerciseScheduleRepository;
 import cmc.mody.notification.infrastructure.repository.NotificationSettingRepository;
-import java.time.DayOfWeek;
 import java.time.LocalTime;
 import java.util.Comparator;
 import java.util.List;
@@ -24,7 +30,7 @@ public class NotificationPreferenceService {
         NotificationSetting notificationSetting = notificationSettingRepository
             .findFirstByMemberIdAndDeletedAtIsNullOrderByIdDesc(memberId)
             .orElse(null);
-        List<ExerciseScheduleResult> exerciseSchedules = findExerciseSchedules(memberId);
+        List<ExerciseReminderResult> exerciseSchedules = findExerciseSchedules(memberId);
 
         if (notificationSetting == null) {
             return NotificationPreferenceResult.defaults(exerciseSchedules);
@@ -32,17 +38,17 @@ public class NotificationPreferenceService {
         return NotificationPreferenceResult.from(notificationSetting, exerciseSchedules);
     }
 
-    public NotificationPreferenceResult updateReminderFlags(Long memberId, ReminderFlagCommand command) {
+    public NotificationPreferenceResult updateReminderFlags(Long memberId, NotificationFlagsCommand command) {
         NotificationSetting saved = saveReminderFlags(memberId, command);
         return NotificationPreferenceResult.from(saved, findExerciseSchedules(memberId));
     }
 
-    public NotificationSetting saveInitialReminderFlags(Long memberId, ReminderFlagCommand command) {
+    public NotificationSetting saveInitialReminderFlags(Long memberId, NotificationFlagsCommand command) {
         return saveReminderFlags(memberId, command);
     }
 
     /** 기록 알림 하나로 식사·운동 알림을 함께 켜고 끈다. */
-    private NotificationSetting saveReminderFlags(Long memberId, ReminderFlagCommand command) {
+    private NotificationSetting saveReminderFlags(Long memberId, NotificationFlagsCommand command) {
         NotificationSetting notificationSetting = getOrCreateNotificationSetting(memberId);
         notificationSetting.updateReminderFlags(
             command.recordReminderEnabled(),
@@ -53,7 +59,7 @@ public class NotificationPreferenceService {
         return notificationSettingRepository.save(notificationSetting);
     }
 
-    public NotificationPreferenceResult updateMealTimes(Long memberId, List<MealScheduleCommand> mealSchedules) {
+    public NotificationPreferenceResult updateMealTimes(Long memberId, List<MealReminderCommand> mealSchedules) {
         NotificationSetting notificationSetting = getOrCreateNotificationSetting(memberId);
         notificationSetting.updateMealTimes(
             findMealTime(mealSchedules, MealType.BREAKFAST),
@@ -64,9 +70,9 @@ public class NotificationPreferenceService {
         return NotificationPreferenceResult.from(saved, findExerciseSchedules(memberId));
     }
 
-    public ExerciseScheduleUpdateResult updateExerciseSchedules(
+    public ExerciseReminderUpdateResult updateExerciseSchedules(
         Long memberId,
-        List<ExerciseScheduleCommand> exerciseSchedules
+        List<ExerciseReminderCommand> exerciseSchedules
     ) {
         exerciseScheduleRepository.findByMemberIdAndDeletedAtIsNull(memberId)
             .forEach(ExerciseSchedule::delete);
@@ -79,13 +85,13 @@ public class NotificationPreferenceService {
                 schedule.time()
             )))
             .toList();
-        return new ExerciseScheduleUpdateResult(toSortedResults(savedSchedules));
+        return new ExerciseReminderUpdateResult(toSortedResults(savedSchedules));
     }
 
     public NotificationSetting saveInitialNotificationSetting(
         Long memberId,
         boolean mealReminderEnabled,
-        List<MealScheduleCommand> mealSchedules,
+        List<MealReminderCommand> mealSchedules,
         boolean exerciseReminderEnabled,
         LocalTime exerciseReminderTime
     ) {
@@ -100,9 +106,9 @@ public class NotificationPreferenceService {
         return notificationSettingRepository.save(notificationSetting);
     }
 
-    public ExerciseScheduleUpdateResult saveInitialExerciseSchedules(
+    public ExerciseReminderUpdateResult saveInitialExerciseSchedules(
         Long memberId,
-        List<ExerciseScheduleCommand> exerciseSchedules
+        List<ExerciseReminderCommand> exerciseSchedules
     ) {
         return updateExerciseSchedules(memberId, exerciseSchedules);
     }
@@ -113,112 +119,26 @@ public class NotificationPreferenceService {
             .orElseGet(() -> new NotificationSetting(idGenerator.nextId(), memberId));
     }
 
-    private LocalTime findMealTime(List<MealScheduleCommand> mealSchedules, MealType mealType) {
+    private LocalTime findMealTime(List<MealReminderCommand> mealSchedules, MealType mealType) {
         return mealSchedules.stream()
             .filter(schedule -> schedule.mealType() == mealType)
             .findFirst()
             .filter(schedule -> !schedule.skipped())
-            .map(MealScheduleCommand::time)
+            .map(MealReminderCommand::time)
             .orElse(null);
     }
 
-    private List<ExerciseScheduleResult> findExerciseSchedules(Long memberId) {
+    private List<ExerciseReminderResult> findExerciseSchedules(Long memberId) {
         return toSortedResults(exerciseScheduleRepository.findByMemberIdAndDeletedAtIsNull(memberId));
     }
 
     /** 월요일부터, 같은 요일은 이른 시각부터 정렬한다. */
-    private List<ExerciseScheduleResult> toSortedResults(List<ExerciseSchedule> schedules) {
+    private List<ExerciseReminderResult> toSortedResults(List<ExerciseSchedule> schedules) {
         return schedules.stream()
-            .map(ExerciseScheduleResult::from)
+            .map(ExerciseReminderResult::from)
             .sorted(Comparator
-                .comparing((ExerciseScheduleResult schedule) -> schedule.dayOfWeek().getValue())
-                .thenComparing(ExerciseScheduleResult::time))
+                .comparing((ExerciseReminderResult schedule) -> schedule.dayOfWeek().getValue())
+                .thenComparing(ExerciseReminderResult::time))
             .toList();
-    }
-
-    public record ReminderFlagCommand(
-        boolean recordReminderEnabled,
-        boolean commentNotificationEnabled,
-        boolean challengeNotificationEnabled
-    ) {
-    }
-
-    public record MealScheduleCommand(
-        MealType mealType,
-        LocalTime time,
-        boolean skipped
-    ) {
-    }
-
-    public record ExerciseScheduleCommand(
-        DayOfWeek dayOfWeek,
-        LocalTime time
-    ) {
-    }
-
-    public record NotificationPreferenceResult(
-        boolean recordReminderEnabled,
-        boolean commentNotificationEnabled,
-        boolean challengeNotificationEnabled,
-        List<MealScheduleResult> mealSchedules,
-        List<ExerciseScheduleResult> exerciseSchedules
-    ) {
-        public static NotificationPreferenceResult defaults(List<ExerciseScheduleResult> exerciseSchedules) {
-            return new NotificationPreferenceResult(
-                true,
-                true,
-                true,
-                List.of(
-                    new MealScheduleResult(MealType.BREAKFAST, null, true),
-                    new MealScheduleResult(MealType.LUNCH, null, true),
-                    new MealScheduleResult(MealType.DINNER, null, true)
-                ),
-                exerciseSchedules
-            );
-        }
-
-        public static NotificationPreferenceResult from(
-            NotificationSetting notificationSetting,
-            List<ExerciseScheduleResult> exerciseSchedules
-        ) {
-            return new NotificationPreferenceResult(
-                notificationSetting.isMealReminderEnabled() || notificationSetting.isExerciseReminderEnabled(),
-                notificationSetting.isCommentNotificationEnabled(),
-                notificationSetting.isChallengeNotificationEnabled(),
-                List.of(
-                    MealScheduleResult.from(MealType.BREAKFAST, notificationSetting.getBreakfastTime()),
-                    MealScheduleResult.from(MealType.LUNCH, notificationSetting.getLunchTime()),
-                    MealScheduleResult.from(MealType.DINNER, notificationSetting.getDinnerTime())
-                ),
-                exerciseSchedules
-            );
-        }
-    }
-
-    public record MealScheduleResult(
-        MealType mealType,
-        LocalTime time,
-        boolean skipped
-    ) {
-        public static MealScheduleResult from(MealType mealType, LocalTime time) {
-            return new MealScheduleResult(mealType, time, time == null);
-        }
-    }
-
-    public record ExerciseScheduleResult(
-        DayOfWeek dayOfWeek,
-        LocalTime time
-    ) {
-        public static ExerciseScheduleResult from(ExerciseSchedule exerciseSchedule) {
-            return new ExerciseScheduleResult(
-                exerciseSchedule.getDayOfWeek(),
-                exerciseSchedule.getScheduledTime()
-            );
-        }
-    }
-
-    public record ExerciseScheduleUpdateResult(
-        List<ExerciseScheduleResult> schedules
-    ) {
     }
 }

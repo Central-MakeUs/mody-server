@@ -1,5 +1,7 @@
 package cmc.mody.mypage.application;
 
+import cmc.mody.notification.application.dto.ExerciseReminderUpdateResult;
+import cmc.mody.notification.application.dto.NotificationPreferenceResult;
 import cmc.mody.auth.domain.RefreshToken;
 import cmc.mody.auth.infrastructure.repository.RefreshTokenRepository;
 import cmc.mody.challenge.domain.ChallengeProof;
@@ -181,9 +183,9 @@ public class MypageService {
     @Transactional
     public ScheduleUpdateResult updateSchedules(Long memberId, ScheduleUpdateCommand command) {
         getMember(memberId);
-        NotificationPreferenceService.NotificationPreferenceResult mealResult =
+        NotificationPreferenceResult mealResult =
             notificationPreferenceService.updateMealTimes(memberId, command.toMealPreferenceCommands());
-        NotificationPreferenceService.ExerciseScheduleUpdateResult exerciseResult =
+        ExerciseReminderUpdateResult exerciseResult =
             notificationPreferenceService.updateExerciseSchedules(memberId, command.toExercisePreferenceCommands());
         return ScheduleUpdateResult.from(mealResult, exerciseResult);
     }

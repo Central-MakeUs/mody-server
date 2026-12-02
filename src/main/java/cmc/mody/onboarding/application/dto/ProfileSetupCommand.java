@@ -1,6 +1,7 @@
 package cmc.mody.onboarding.application.dto;
 
-import cmc.mody.notification.application.NotificationPreferenceService;
+import cmc.mody.notification.application.dto.ExerciseReminderCommand;
+import cmc.mody.notification.application.dto.MealReminderCommand;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
@@ -19,13 +20,13 @@ public record ProfileSetupCommand(
             .anyMatch(schedule -> !schedule.skipped() && schedule.time() != null);
     }
 
-    public List<NotificationPreferenceService.MealScheduleCommand> toMealPreferenceCommands() {
+    public List<MealReminderCommand> toMealPreferenceCommands() {
         return mealSchedules.stream()
             .map(MealScheduleCommand::toPreferenceCommand)
             .toList();
     }
 
-    public List<NotificationPreferenceService.ExerciseScheduleCommand> toExercisePreferenceCommands() {
+    public List<ExerciseReminderCommand> toExercisePreferenceCommands() {
         return exerciseSchedules.stream()
             .map(ExerciseScheduleCommand::toPreferenceCommand)
             .toList();

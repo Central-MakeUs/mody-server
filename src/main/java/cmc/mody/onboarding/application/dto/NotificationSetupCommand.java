@@ -1,14 +1,14 @@
 package cmc.mody.onboarding.application.dto;
 
-import cmc.mody.notification.application.NotificationPreferenceService;
+import cmc.mody.notification.application.dto.NotificationFlagsCommand;
 
 public record NotificationSetupCommand(
     boolean recordReminderEnabled,
     boolean commentNotificationEnabled,
     boolean challengeNotificationEnabled
 ) {
-    public NotificationPreferenceService.ReminderFlagCommand toReminderFlagCommand() {
-        return new NotificationPreferenceService.ReminderFlagCommand(
+    public NotificationFlagsCommand toReminderFlagCommand() {
+        return new NotificationFlagsCommand(
             recordReminderEnabled,
             commentNotificationEnabled,
             challengeNotificationEnabled
