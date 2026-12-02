@@ -4,8 +4,10 @@ import cmc.mody.common.api.exception.GeneralException;
 import cmc.mody.common.api.status.ErrorStatus;
 import cmc.mody.member.domain.Member;
 import cmc.mody.member.infrastructure.repository.MemberRepository;
+import cmc.mody.notification.application.dto.NotificationListResult;
+import cmc.mody.notification.application.dto.NotificationResult;
+import cmc.mody.notification.application.dto.UnreadExistsResult;
 import cmc.mody.notification.domain.Notification;
-import cmc.mody.notification.domain.NotificationType;
 import cmc.mody.notification.infrastructure.repository.NotificationRepository;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -33,14 +35,7 @@ public class NotificationService {
         int pageSize = normalizeSize(size);
         List<Notification> notifications = notificationRepository
             .findByReceiverMemberIdByCursor(memberId, cursor, PageRequest.of(0, pageSize + 1));
-        boolean hasNext = notifications.size() > pageSize;
-        List<Notification> pageNotifications = hasNext ? notifications.subList(0, pageSize) : notifications;
-        List<NotificationResult> results = pageNotifications
-            .stream()
-            .map(notification -> NotificationResult.from(notification, linkResolver))
-            .toList();
-        Long nextCursor = hasNext ? pageNotifications.get(pageNotifications.size() - 1).getId() : null;
-        return new NotificationListResult(results, nextCursor, hasNext);
+        return toListResult(notifications, pageSize);
     }
 
     @Transactional(readOnly = true)
@@ -52,10 +47,7 @@ public class NotificationService {
     @Transactional
     public void readNotification(Long memberId, Long notificationId) {
         getMember(memberId);
-        Notification notification = notificationRepository.findByIdAndDeletedAtIsNull(notificationId)
-            .filter(found -> found.getReceiverMemberId().equals(memberId))
-            .orElseThrow(() -> new GeneralException(ErrorStatus.NOTIFICATION_NOT_FOUND));
-        notification.markAsRead(LocalDateTime.now());
+        getReceivedNotification(memberId, notificationId).markAsRead(LocalDateTime.now());
     }
 
     private Member getMember(Long memberId) {
@@ -64,38 +56,27 @@ public class NotificationService {
             .orElseThrow(() -> new GeneralException(ErrorStatus.MEMBER_NOT_FOUND));
     }
 
+    private Notification getReceivedNotification(Long memberId, Long notificationId) {
+        return notificationRepository.findByIdAndDeletedAtIsNull(notificationId)
+            .filter(notification -> notification.isReceivedBy(memberId))
+            .orElseThrow(() -> new GeneralException(ErrorStatus.NOTIFICATION_NOT_FOUND));
+    }
+
+    /** 한 개 더 조회한 결과로 다음 페이지 여부를 판단한다. */
+    private NotificationListResult toListResult(List<Notification> notifications, int pageSize) {
+        boolean hasNext = notifications.size() > pageSize;
+        List<Notification> page = hasNext ? notifications.subList(0, pageSize) : notifications;
+        List<NotificationResult> results = page.stream()
+            .map(notification -> NotificationResult.from(notification, linkResolver))
+            .toList();
+        Long nextCursor = hasNext ? page.get(page.size() - 1).getId() : null;
+        return new NotificationListResult(results, nextCursor, hasNext);
+    }
+
     private int normalizeSize(int size) {
         if (size <= 0) {
             return DEFAULT_PAGE_SIZE;
         }
         return Math.min(size, MAX_PAGE_SIZE);
-    }
-
-    public record NotificationListResult(List<NotificationResult> notifications, Long nextCursor, boolean hasNext) {
-    }
-
-    public record UnreadExistsResult(boolean hasUnread) {
-    }
-
-    public record NotificationResult(
-        Long notificationId,
-        NotificationType type,
-        String title,
-        String description,
-        String link,
-        LocalDateTime createdAt,
-        boolean read
-    ) {
-        public static NotificationResult from(Notification notification, NotificationLinkResolver linkResolver) {
-            return new NotificationResult(
-                notification.getId(),
-                notification.getNotificationType(),
-                notification.getTitle(),
-                notification.getContent(),
-                linkResolver.resolve(notification),
-                notification.getCreatedAt(),
-                notification.isRead()
-            );
-        }
     }
 }

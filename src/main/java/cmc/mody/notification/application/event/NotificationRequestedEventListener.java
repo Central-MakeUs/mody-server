@@ -1,7 +1,6 @@
 package cmc.mody.notification.application.event;
 
 import cmc.mody.common.id.IdGenerator;
-import cmc.mody.notification.application.BuddyNudgeDedupeKey;
 import cmc.mody.notification.application.NotificationDispatchProperties;
 import cmc.mody.notification.application.NotificationLinkResolver;
 import cmc.mody.notification.application.NotificationPayload;
@@ -14,7 +13,6 @@ import cmc.mody.notification.infrastructure.repository.NotificationRepository;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Map;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
@@ -68,8 +66,9 @@ public class NotificationRequestedEventListener {
         NotificationTemplate template,
         LocalDateTime scheduledAt
     ) {
-        String dedupeKey = createDedupeKey(event, receiverMemberId);
-        if (isDuplicated(event, receiverMemberId, dedupeKey)) {
+        LocalDate today = LocalDate.now();
+        String dedupeKey = NotificationDedupeKey.create(event, receiverMemberId, today);
+        if (isDuplicated(event, receiverMemberId, dedupeKey, today)) {
             return;
         }
 
@@ -89,87 +88,22 @@ public class NotificationRequestedEventListener {
         );
     }
 
-    private boolean isDuplicated(NotificationRequestedEvent event, Long receiverMemberId, String dedupeKey) {
+    /** 같은 키가 있거나, 콕 찌르기는 예전 형식 키로 같은 그룹에 이미 보냈으면 중복이다. */
+    private boolean isDuplicated(
+        NotificationRequestedEvent event,
+        Long receiverMemberId,
+        String dedupeKey,
+        LocalDate today
+    ) {
         if (notificationRepository.existsByDedupeKeyAndDeletedAtIsNull(dedupeKey)) {
             return true;
         }
         if (event.type() != NotificationType.BUDDY_NUDGE) {
             return false;
         }
-        Map<String, Object> payload = event.payload();
-        String legacyDedupeKey = BuddyNudgeDedupeKey.legacy(
-            NotificationPayload.requireLong(payload, "senderMemberId"),
-            receiverMemberId,
-            String.valueOf(payload.getOrDefault("date", LocalDate.now().toString()))
-        );
         return notificationRepository.existsByDedupeKeyAndReferenceIdAndDeletedAtIsNull(
-            legacyDedupeKey,
-            NotificationPayload.requireLong(payload, "groupId")
+            NotificationDedupeKey.legacyBuddyNudge(event, receiverMemberId, today),
+            NotificationPayload.requireLong(event.payload(), "groupId")
         );
-    }
-
-    private String createDedupeKey(NotificationRequestedEvent event, Long receiverMemberId) {
-        Map<String, Object> payload = event.payload();
-        LocalDate today = LocalDate.now();
-        return switch (event.type()) {
-            case GROUP_MEMBER_JOINED -> String.join(":",
-                event.type().name(),
-                "GROUP",
-                NotificationPayload.requireLong(payload, "groupId").toString(),
-                NotificationPayload.requireLong(payload, "joinedMemberId").toString(),
-                receiverMemberId.toString()
-            );
-            case COMMENT_CREATED -> String.join(":",
-                event.type().name(),
-                "COMMENT",
-                NotificationPayload.requireLong(payload, "commentId").toString(),
-                receiverMemberId.toString()
-            );
-            case BUDDY_MEAL_RECORDED, BUDDY_EXERCISE_RECORDED -> String.join(":",
-                event.type().name(),
-                "RECORD",
-                NotificationPayload.requireLong(payload, "recordId").toString(),
-                receiverMemberId.toString()
-            );
-            case MEAL_REMINDER -> String.join(":",
-                event.type().name(),
-                "DATE",
-                receiverMemberId.toString(),
-                String.valueOf(payload.getOrDefault("mealType", "UNKNOWN")),
-                String.valueOf(payload.getOrDefault("date", today.toString()))
-            );
-            case EXERCISE_REMINDER -> String.join(":",
-                event.type().name(),
-                "DATE",
-                receiverMemberId.toString(),
-                String.valueOf(payload.getOrDefault("scheduledTime", "UNKNOWN")),
-                String.valueOf(payload.getOrDefault("date", today.toString()))
-            );
-            case GROUP_RECORD_STREAK_RISK -> String.join(":",
-                event.type().name(),
-                "DATE",
-                NotificationPayload.requireLong(payload, "groupId").toString(),
-                receiverMemberId.toString(),
-                String.valueOf(payload.getOrDefault("date", today.toString()))
-            );
-            case BUDDY_NUDGE -> BuddyNudgeDedupeKey.create(
-                NotificationPayload.requireLong(payload, "groupId"),
-                NotificationPayload.requireLong(payload, "senderMemberId"),
-                receiverMemberId,
-                String.valueOf(payload.getOrDefault("date", today.toString()))
-            );
-            case STEP_CHALLENGE_COMPLETED, WEEKLY_CHALLENGE_COMPLETED -> String.join(":",
-                event.type().name(),
-                "CHALLENGE",
-                String.valueOf(event.referenceId()),
-                receiverMemberId.toString()
-            );
-            default -> String.join(":",
-                event.type().name(),
-                String.valueOf(event.referenceType()),
-                String.valueOf(event.referenceId()),
-                receiverMemberId.toString()
-            );
-        };
     }
 }
