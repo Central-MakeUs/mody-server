@@ -22,6 +22,7 @@ import cmc.mody.challenge.infrastructure.repository.GlobalWeeklyChallengeReposit
 import cmc.mody.challenge.infrastructure.repository.GroupChallengeRepository;
 import cmc.mody.common.api.exception.GeneralException;
 import cmc.mody.common.api.status.ErrorStatus;
+import cmc.mody.common.domain.ImageCrop;
 import cmc.mody.common.id.IdGenerator;
 import cmc.mody.common.image.ImageVariantRequestedEvent;
 import cmc.mody.common.image.PhotoUrlResolver;
@@ -218,11 +219,9 @@ public class WeeklyChallengeService {
         if (!proof.hasCropRegion()) {
             return null;
         }
+        ImageCrop crop = proof.getImageCrop();
         return new WeeklyChallengeShareImageGenerator.ImageCropRegion(
-            proof.getCropX(),
-            proof.getCropY(),
-            proof.getCropWidth(),
-            proof.getCropHeight()
+            crop.getX(), crop.getY(), crop.getWidth(), crop.getHeight()
         );
     }
 

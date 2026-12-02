@@ -3,7 +3,7 @@ package cmc.mody.record.infrastructure.repository;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import cmc.mody.record.domain.ActivityRecord;
-import cmc.mody.record.domain.ImageCrop;
+import cmc.mody.common.domain.ImageCrop;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.time.LocalTime;

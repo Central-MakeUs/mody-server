@@ -1,6 +1,6 @@
 package cmc.mody.record.application.dto;
 
-import cmc.mody.record.domain.ImageCrop;
+import cmc.mody.common.domain.ImageCrop;
 import java.math.BigDecimal;
 
 public record ImageCropRegionCommand(BigDecimal x, BigDecimal y, BigDecimal width, BigDecimal height) {

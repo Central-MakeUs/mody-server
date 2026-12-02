@@ -271,10 +271,10 @@ class WeeklyChallengeServiceTest {
         then(challengeProofRepository).should().save(proofCaptor.capture());
         assertThat(proofCaptor.getValue().getGroupChallengeId()).isEqualTo(100L);
         assertThat(proofCaptor.getValue().getMemberId()).isEqualTo(1L);
-        assertThat(proofCaptor.getValue().getCropX()).isEqualByComparingTo("0.22985781990521326");
-        assertThat(proofCaptor.getValue().getCropY()).isEqualByComparingTo("0.3815165876777251");
-        assertThat(proofCaptor.getValue().getCropWidth()).isEqualByComparingTo("0.5402843601895736");
-        assertThat(proofCaptor.getValue().getCropHeight()).isEqualByComparingTo("0.23696682464454974");
+        assertThat(proofCaptor.getValue().getImageCrop().getX()).isEqualByComparingTo("0.22985781990521326");
+        assertThat(proofCaptor.getValue().getImageCrop().getY()).isEqualByComparingTo("0.3815165876777251");
+        assertThat(proofCaptor.getValue().getImageCrop().getWidth()).isEqualByComparingTo("0.5402843601895736");
+        assertThat(proofCaptor.getValue().getImageCrop().getHeight()).isEqualByComparingTo("0.23696682464454974");
         assertThat(result).isEqualTo(new WeeklyChallengeProofCreateResult(
             200L,
             100L,

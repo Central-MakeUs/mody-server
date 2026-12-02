@@ -1,4 +1,4 @@
-package cmc.mody.record.domain;
+package cmc.mody.common.domain;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Embeddable;
