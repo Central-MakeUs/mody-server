@@ -9,12 +9,16 @@ import cmc.mody.grouping.application.dto.GroupCreateCommand;
 import cmc.mody.grouping.application.dto.GroupJoinCommand;
 import cmc.mody.notification.domain.MealType;
 import cmc.mody.onboarding.application.OnboardingService;
-import cmc.mody.onboarding.application.OnboardingService.ExerciseScheduleCommand;
-import cmc.mody.onboarding.application.OnboardingService.HealthConnectionCommand;
-import cmc.mody.onboarding.application.OnboardingService.MealScheduleCommand;
-import cmc.mody.onboarding.application.OnboardingService.NotificationSetupCommand;
-import cmc.mody.onboarding.application.OnboardingService.ProfileSetupCommand;
-import cmc.mody.onboarding.application.OnboardingService.WeightSetupCommand;
+import cmc.mody.onboarding.application.dto.ExerciseScheduleCommand;
+import cmc.mody.onboarding.application.dto.HealthConnectionCommand;
+import cmc.mody.onboarding.application.dto.HealthConnectionResult;
+import cmc.mody.onboarding.application.dto.MealScheduleCommand;
+import cmc.mody.onboarding.application.dto.NotificationSetupCommand;
+import cmc.mody.onboarding.application.dto.NotificationSetupResult;
+import cmc.mody.onboarding.application.dto.ProfileSetupCommand;
+import cmc.mody.onboarding.application.dto.ProfileSetupResult;
+import cmc.mody.onboarding.application.dto.WeightSetupCommand;
+import cmc.mody.onboarding.application.dto.WeightSetupResult;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import io.swagger.v3.oas.annotations.Parameter;
 import jakarta.validation.Valid;
@@ -24,8 +28,8 @@ import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Past;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 import java.time.DayOfWeek;
@@ -57,7 +61,7 @@ public class OnboardingController {
         @Parameter(hidden = true) @CurrentMember Long memberId,
         @Valid @RequestBody ProfileSetupRequest request
     ) {
-        OnboardingService.ProfileSetupResult result = onboardingService.setupProfile(memberId, request.toCommand());
+        ProfileSetupResult result = onboardingService.setupProfile(memberId, request.toCommand());
         return ApiResponse.ok(ProfileSetupResponse.from(result));
     }
 
@@ -66,7 +70,7 @@ public class OnboardingController {
         @Parameter(hidden = true) @CurrentMember Long memberId,
         @Valid @RequestBody WeightSetupRequest request
     ) {
-        OnboardingService.WeightSetupResult result = onboardingService.setupWeight(memberId, request.toCommand());
+        WeightSetupResult result = onboardingService.setupWeight(memberId, request.toCommand());
         return ApiResponse.ok(WeightSetupResponse.from(result));
     }
 
@@ -75,7 +79,7 @@ public class OnboardingController {
         @Parameter(hidden = true) @CurrentMember Long memberId,
         @Valid @RequestBody NotificationSetupRequest request
     ) {
-        OnboardingService.NotificationSetupResult result = onboardingService.setupNotifications(
+        NotificationSetupResult result = onboardingService.setupNotifications(
             memberId,
             request.toCommand()
         );
@@ -87,7 +91,7 @@ public class OnboardingController {
         @Parameter(hidden = true) @CurrentMember Long memberId,
         @Valid @RequestBody HealthConnectionRequest request
     ) {
-        OnboardingService.HealthConnectionResult result = onboardingService.updateHealthConnection(
+        HealthConnectionResult result = onboardingService.updateHealthConnection(
             memberId,
             request.toCommand()
         );
@@ -208,7 +212,7 @@ public class OnboardingController {
         Long weightRecordId,
         boolean personalInfoCompleted
     ) {
-        public static ProfileSetupResponse from(OnboardingService.ProfileSetupResult result) {
+        public static ProfileSetupResponse from(ProfileSetupResult result) {
             return new ProfileSetupResponse(
                 result.memberId(),
                 result.weightRecordId(),
@@ -248,7 +252,7 @@ public class OnboardingController {
         BigDecimal weightKg,
         BigDecimal changeFromPreviousKg
     ) {
-        public static WeightSetupResponse from(OnboardingService.WeightSetupResult result) {
+        public static WeightSetupResponse from(WeightSetupResult result) {
             return new WeightSetupResponse(
                 result.weightRecordId(),
                 result.recordedOn(),
@@ -276,7 +280,7 @@ public class OnboardingController {
         Long notificationSettingId,
         boolean enabled
     ) {
-        public static NotificationSetupResponse from(OnboardingService.NotificationSetupResult result) {
+        public static NotificationSetupResponse from(NotificationSetupResult result) {
             return new NotificationSetupResponse(result.notificationSettingId(), result.enabled());
         }
     }
@@ -292,7 +296,7 @@ public class OnboardingController {
     public record HealthConnectionResponse(
         boolean connected
     ) {
-        public static HealthConnectionResponse from(OnboardingService.HealthConnectionResult result) {
+        public static HealthConnectionResponse from(HealthConnectionResult result) {
             return new HealthConnectionResponse(result.connected());
         }
     }

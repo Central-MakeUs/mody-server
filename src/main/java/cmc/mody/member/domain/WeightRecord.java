@@ -46,4 +46,9 @@ public class WeightRecord extends BaseEntity {
         this.weightKg = weightKg;
         this.changeFromPreviousKg = changeFromPreviousKg;
     }
+
+    /** 이 기록을 이전 기록으로 볼 때 새 체중의 변화량. */
+    public BigDecimal changeTo(BigDecimal newWeightKg) {
+        return newWeightKg.subtract(weightKg);
+    }
 }

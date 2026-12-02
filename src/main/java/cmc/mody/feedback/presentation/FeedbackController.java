@@ -3,6 +3,8 @@ package cmc.mody.feedback.presentation;
 import cmc.mody.auth.presentation.support.CurrentMember;
 import cmc.mody.common.api.ApiResponse;
 import cmc.mody.feedback.application.FeedbackService;
+import cmc.mody.feedback.application.dto.FeedbackCreateCommand;
+import cmc.mody.feedback.application.dto.FeedbackCreateResult;
 import cmc.mody.feedback.domain.FeedbackType;
 import io.swagger.v3.oas.annotations.Parameter;
 import jakarta.validation.Valid;
@@ -25,13 +27,13 @@ public class FeedbackController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public ApiResponse<FeedbackService.FeedbackCreateResult> createFeedback(
+    public ApiResponse<FeedbackCreateResult> createFeedback(
         @Parameter(hidden = true) @CurrentMember Long memberId,
         @Valid @RequestBody FeedbackCreateRequest request
     ) {
         return ApiResponse.created(feedbackService.createFeedback(
             memberId,
-            new FeedbackService.FeedbackCreateCommand(request.feedbackType(), request.content())
+            new FeedbackCreateCommand(request.feedbackType(), request.content())
         ));
     }
 
