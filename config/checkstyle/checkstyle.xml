@@ -7,10 +7,10 @@
     <property name="charset" value="UTF-8"/>
     <property name="severity" value="warning"/>
 
-    <!-- Spring Data 파생 쿼리와 컨트롤러 핸들러는 인자가 경로·헤더·조건 그대로라 인자 수 기준에서 뺀다 -->
+    <!-- Spring Data 파생 쿼리, 컨트롤러 핸들러, 외부 API Feign 클라이언트는 인자가 경로·헤더·조건·폼 필드 그대로라 인자 수 기준에서 뺀다 -->
     <module name="SuppressionSingleFilter">
         <property name="checks" value="ParameterNumber"/>
-        <property name="files" value=".*(Repository|Controller)\.java$"/>
+        <property name="files" value=".*(Repository|Controller|FeignClient)\.java$"/>
     </module>
 
     <module name="LineLength">
