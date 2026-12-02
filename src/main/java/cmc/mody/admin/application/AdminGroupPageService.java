@@ -46,22 +46,8 @@ public class AdminGroupPageService {
         LocalDateTime week = LocalDate.now(KST).minusDays(6).atStartOfDay();
         var params = new MapSqlParameterSource().addValue("limit", size + 1).addValue("week", week);
         StringBuilder where = new StringBuilder(" WHERE g.status = 'ACTIVE' AND g.deleted_at IS NULL");
-        if (StringUtils.hasText(keyword)) {
-            String trimmed = keyword.trim();
-            params.addValue("search", "%" + trimmed.replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%")
-                .addValue("code", trimmed.toUpperCase(java.util.Locale.ROOT));
-            where.append(" AND (g.name LIKE :search ESCAPE '!' OR g.code = :code");
-            if (trimmed.matches("\\d{1,19}")) {
-                params.addValue("groupId", Long.parseLong(trimmed));
-                where.append(" OR g.id = :groupId");
-            }
-            where.append(")");
-        }
-        if (StringUtils.hasText(cursor)) {
-            Cursor decoded = decode(cursor);
-            where.append(" AND (g.created_at < :cursorAt OR (g.created_at = :cursorAt AND g.id < :cursorId))");
-            params.addValue("cursorAt", decoded.createdAt()).addValue("cursorId", decoded.id());
-        }
+        appendKeywordCondition(where, keyword, params);
+        appendCursorCondition(where, cursor, params);
         String sql = "SELECT g.id, g.name, g.code, g.created_at, (" + JOINED + ") AS member_count, "
             + "(SELECT COUNT(*) " + GROUP_RECORDS + " AND r.uploaded_at >= :week) AS records_week, "
             + "(SELECT MAX(r.uploaded_at) " + GROUP_RECORDS + ") AS last_record_at "
@@ -74,9 +60,41 @@ public class AdminGroupPageService {
         return new Page(items, hasMore ? encode(items.getLast()) : null, hasMore);
     }
 
+    /** 그룹 이름 일부, 초대 코드, 숫자면 그룹 ID로도 찾는다. */
+    private static void appendKeywordCondition(StringBuilder where, String keyword, MapSqlParameterSource params) {
+        if (!StringUtils.hasText(keyword)) {
+            return;
+        }
+        String trimmed = keyword.trim();
+        params.addValue("search", "%" + trimmed.replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%")
+            .addValue("code", trimmed.toUpperCase(java.util.Locale.ROOT));
+        where.append(" AND (g.name LIKE :search ESCAPE '!' OR g.code = :code");
+        if (trimmed.matches("\\d{1,19}")) {
+            params.addValue("groupId", Long.parseLong(trimmed));
+            where.append(" OR g.id = :groupId");
+        }
+        where.append(")");
+    }
+
+    private static void appendCursorCondition(StringBuilder where, String cursor, MapSqlParameterSource params) {
+        if (!StringUtils.hasText(cursor)) {
+            return;
+        }
+        Cursor decoded = decode(cursor);
+        where.append(" AND (g.created_at < :cursorAt OR (g.created_at = :cursorAt AND g.id < :cursorId))");
+        params.addValue("cursorAt", decoded.createdAt()).addValue("cursorId", decoded.id());
+    }
+
     public Detail detail(long groupId) {
         var id = new MapSqlParameterSource("id", groupId)
             .addValue("week", LocalDate.now(KST).minusDays(6).atStartOfDay());
+        Detail base = getBaseDetail(id);
+        return new Detail(base.id(), base.name(), base.code(), base.createdAt(), base.active(), base.recordCount(),
+            base.recordsLast7Days(), base.commentCount(), findMembers(id), findChallenges(id, LocalDate.now(KST)),
+            findRecentComments(id));
+    }
+
+    private Detail getBaseDetail(MapSqlParameterSource id) {
         List<Detail> found = jdbc.query("SELECT g.id, g.name, g.code, g.created_at, g.status, g.deleted_at, "
             + "(SELECT COUNT(*) " + GROUP_RECORDS + ") AS records, "
             + "(SELECT COUNT(*) " + GROUP_RECORDS + " AND r.uploaded_at >= :week) AS records_week, "
@@ -90,8 +108,11 @@ public class AdminGroupPageService {
         if (found.isEmpty()) {
             throw new GeneralException(ErrorStatus.NOT_FOUND);
         }
-        Detail base = found.getFirst();
-        List<Member> members = jdbc.query("""
+        return found.getFirst();
+    }
+
+    private List<Member> findMembers(MapSqlParameterSource id) {
+        return jdbc.query("""
             SELECT gm.member_id, gm.display_nickname, gm.group_member_status, gm.joined_at, gm.left_at,
                 m.nickname, m.birth_date, m.status AS member_status, m.deleted_at AS member_deleted_at
             FROM group_member gm LEFT JOIN member m ON m.id = gm.member_id
@@ -106,8 +127,10 @@ public class AdminGroupPageService {
                 rs.getDate("birth_date") == null ? null : rs.getDate("birth_date").toLocalDate(),
                 rs.getString("group_member_status"), time(rs, "joined_at"), time(rs, "left_at"), active);
         });
-        LocalDate today = LocalDate.now(KST);
-        List<Challenge> challenges = jdbc.query("""
+    }
+
+    private List<Challenge> findChallenges(MapSqlParameterSource id, LocalDate today) {
+        return jdbc.query("""
             SELECT gc.id, gc.global_weekly_challenge_id, gc.starts_on, gc.ends_on, gc.group_challenge_status,
                 c.title, c.challenge_type,
                 (SELECT COUNT(*) FROM challenge_proof p WHERE p.group_challenge_id = gc.id
@@ -125,7 +148,10 @@ public class AdminGroupPageService {
                 rs.getString("title"), rs.getString("challenge_type"), starts, ends,
                 rs.getString("group_challenge_status"), period, rs.getLong("proofs"));
         });
-        List<Comment> comments = jdbc.query("""
+    }
+
+    private List<Comment> findRecentComments(MapSqlParameterSource id) {
+        return jdbc.query("""
             SELECT c.id, c.record_id, c.member_id, c.content, c.emoji_id, c.created_at,
                 CASE WHEN m.status = 'ACTIVE' AND m.deleted_at IS NULL THEN m.nickname ELSE '탈퇴한 회원' END
                     AS nickname,
@@ -143,8 +169,6 @@ public class AdminGroupPageService {
                 Long.toString(rs.getLong("member_id")), rs.getString("nickname"), rs.getString("content"),
                 rs.getString("emoji_id"), time(rs, "created_at"));
         });
-        return new Detail(base.id(), base.name(), base.code(), base.createdAt(), base.active(), base.recordCount(),
-            base.recordsLast7Days(), base.commentCount(), members, challenges, comments);
     }
 
     private static LocalDateTime time(ResultSet rs, String column) throws SQLException {

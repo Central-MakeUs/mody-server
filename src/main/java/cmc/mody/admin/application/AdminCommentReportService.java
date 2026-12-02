@@ -47,23 +47,41 @@ public class AdminCommentReportService {
         if (size < 1 || size > 100) {
             throw new GeneralException(ErrorStatus.BAD_REQUEST);
         }
+        var params = new MapSqlParameterSource().addValue("limit", size + 1);
+        StringBuilder having = stateCondition(state);
+        appendCursorCondition(having, cursor, params);
+        List<Row> rows = findReportedComments(having, params);
+        boolean hasMore = rows.size() > size;
+        List<Row> page = hasMore ? rows.subList(0, size) : rows;
+        String next = hasMore ? encode(page.getLast()) : null;
+        return new Page(enrich(page), next, hasMore);
+    }
+
+    private static StringBuilder stateCondition(String state) {
         String normalized = StringUtils.hasText(state) ? state.trim().toUpperCase(Locale.ROOT) : "PENDING";
         if (!STATES.contains(normalized)) {
             throw new GeneralException(ErrorStatus.BAD_REQUEST);
         }
-        var params = new MapSqlParameterSource().addValue("limit", size + 1);
         StringBuilder having = new StringBuilder(" HAVING 1 = 1");
         if ("PENDING".equals(normalized)) {
             having.append(" AND SUM(CASE WHEN cr.resolution IS NULL THEN 1 ELSE 0 END) > 0");
         } else if ("RESOLVED".equals(normalized)) {
             having.append(" AND SUM(CASE WHEN cr.resolution IS NULL THEN 1 ELSE 0 END) = 0");
         }
-        if (StringUtils.hasText(cursor)) {
-            Cursor decoded = decode(cursor);
-            having.append(" AND (MAX(cr.created_at) < :cursorAt"
-                + " OR (MAX(cr.created_at) = :cursorAt AND cr.comment_id < :cursorId))");
-            params.addValue("cursorAt", decoded.lastReportedAt()).addValue("cursorId", decoded.commentId());
+        return having;
+    }
+
+    private static void appendCursorCondition(StringBuilder having, String cursor, MapSqlParameterSource params) {
+        if (!StringUtils.hasText(cursor)) {
+            return;
         }
+        Cursor decoded = decode(cursor);
+        having.append(" AND (MAX(cr.created_at) < :cursorAt"
+            + " OR (MAX(cr.created_at) = :cursorAt AND cr.comment_id < :cursorId))");
+        params.addValue("cursorAt", decoded.lastReportedAt()).addValue("cursorId", decoded.commentId());
+    }
+
+    private List<Row> findReportedComments(StringBuilder having, MapSqlParameterSource params) {
         String sql = """
             SELECT cr.comment_id,
                 COUNT(*) AS report_count,
@@ -74,13 +92,9 @@ public class AdminCommentReportService {
             FROM comment_report cr WHERE cr.status = 'ACTIVE' AND cr.deleted_at IS NULL
             GROUP BY cr.comment_id
             """ + having + " ORDER BY last_reported_at DESC, cr.comment_id DESC LIMIT :limit";
-        List<Row> rows = jdbc.query(sql, params, (rs, n) -> new Row(rs.getLong("comment_id"),
+        return jdbc.query(sql, params, (rs, n) -> new Row(rs.getLong("comment_id"),
             rs.getLong("report_count"), rs.getLong("pending_count"), time(rs, "first_reported_at"),
             time(rs, "last_reported_at"), time(rs, "resolved_at")));
-        boolean hasMore = rows.size() > size;
-        List<Row> page = hasMore ? rows.subList(0, size) : rows;
-        String next = hasMore ? encode(page.getLast()) : null;
-        return new Page(enrich(page), next, hasMore);
     }
 
     public Summary summary() {
@@ -139,6 +153,12 @@ public class AdminCommentReportService {
             return List.of();
         }
         var ids = new MapSqlParameterSource("ids", rows.stream().map(Row::commentId).toList());
+        Map<Long, Item> found = findComments(ids);
+        ReporterPreview preview = findReporterPreview(ids);
+        return rows.stream().map(row -> toItem(row, found.get(row.commentId()), preview)).toList();
+    }
+
+    private Map<Long, Item> findComments(MapSqlParameterSource ids) {
         Map<Long, Item> found = new HashMap<>();
         jdbc.query("""
             SELECT c.id, c.record_id, c.group_id, c.content, c.emoji_id, c.created_at,
@@ -163,6 +183,11 @@ public class AdminCommentReportService {
                 Long.toString(rs.getLong("member_id")), memberActive ? rs.getString("nickname") : WITHDRAWN,
                 0, 0, null, null, null, List.of(), null));
         });
+        return found;
+    }
+
+    /** 댓글별 최근 신고자 몇 명과, 처리된 신고가 있으면 가장 최근 처리 결과. */
+    private ReporterPreview findReporterPreview(MapSqlParameterSource ids) {
         Map<Long, List<AdminReportService.Reporter>> reporters = new HashMap<>();
         Map<Long, String> resolutions = new HashMap<>();
         jdbc.query("""
@@ -184,21 +209,22 @@ public class AdminCommentReportService {
                 resolutions.putIfAbsent(commentId, rs.getString("resolution"));
             }
         });
-        return rows.stream().map(row -> {
-            Item base = found.get(row.commentId());
-            String resolution = row.pendingCount() > 0 ? null : resolutions.get(row.commentId());
-            List<AdminReportService.Reporter> who = reporters.getOrDefault(row.commentId(), List.of());
-            if (base == null) {
-                return new Item(Long.toString(row.commentId()), null, null, null, null, null, null, null, null,
-                    false, null, null, row.reportCount(), row.pendingCount(), row.firstReportedAt(),
-                    row.lastReportedAt(), row.resolvedAt(), who, resolution);
-            }
-            return new Item(base.commentId(), base.recordId(), base.recordType(), base.recordTitle(),
-                base.groupId(), base.groupName(), base.content(), base.emojiId(), base.createdAt(),
-                base.commentActive(), base.authorId(), base.authorNickname(), row.reportCount(),
-                row.pendingCount(), row.firstReportedAt(), row.lastReportedAt(), row.resolvedAt(), who,
-                resolution);
-        }).toList();
+        return new ReporterPreview(reporters, resolutions);
+    }
+
+    private static Item toItem(Row row, Item base, ReporterPreview preview) {
+        String resolution = row.pendingCount() > 0 ? null : preview.resolutions().get(row.commentId());
+        List<AdminReportService.Reporter> who = preview.reporters().getOrDefault(row.commentId(), List.of());
+        if (base == null) {
+            return new Item(Long.toString(row.commentId()), null, null, null, null, null, null, null, null,
+                false, null, null, row.reportCount(), row.pendingCount(), row.firstReportedAt(),
+                row.lastReportedAt(), row.resolvedAt(), who, resolution);
+        }
+        return new Item(base.commentId(), base.recordId(), base.recordType(), base.recordTitle(),
+            base.groupId(), base.groupName(), base.content(), base.emojiId(), base.createdAt(),
+            base.commentActive(), base.authorId(), base.authorNickname(), row.reportCount(),
+            row.pendingCount(), row.firstReportedAt(), row.lastReportedAt(), row.resolvedAt(), who,
+            resolution);
     }
 
     private static LocalDateTime time(ResultSet rs, String column) throws SQLException {
@@ -221,6 +247,9 @@ public class AdminCommentReportService {
     }
 
     private record Cursor(LocalDateTime lastReportedAt, long commentId) { }
+
+    private record ReporterPreview(Map<Long, List<AdminReportService.Reporter>> reporters,
+        Map<Long, String> resolutions) { }
 
     private record Row(long commentId, long reportCount, long pendingCount, LocalDateTime firstReportedAt,
         LocalDateTime lastReportedAt, LocalDateTime resolvedAt) { }

@@ -1,6 +1,7 @@
 package cmc.mody.admin.presentation;
 
 import cmc.mody.admin.application.AdminMemberService;
+import cmc.mody.admin.application.dto.AdminMemberSearch;
 import cmc.mody.common.admin.AdminAccessService;
 import cmc.mody.common.api.ApiResponse;
 import lombok.RequiredArgsConstructor;
@@ -25,7 +26,7 @@ public class AdminMemberController {
         @RequestParam(required = false) String loginType, @RequestParam(required = false) String cursor,
         @RequestParam(defaultValue = "30") int size) {
         access.validate(key);
-        return ApiResponse.ok(members.list(keyword, state, loginType, cursor, size));
+        return ApiResponse.ok(members.list(new AdminMemberSearch(keyword, state, loginType), cursor, size));
     }
 
     @GetMapping("/summary")

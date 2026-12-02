@@ -12,6 +12,8 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import cmc.mody.admin.application.dto.AdminAnnouncementDelivery;
+import cmc.mody.admin.application.dto.AdminAnnouncementSendCommand;
 import cmc.mody.admin.application.AdminAnnouncementService.Target;
 import cmc.mody.common.api.exception.GeneralException;
 import cmc.mody.grouping.domain.GroupMember;
@@ -83,16 +85,15 @@ class AdminAnnouncementServiceTest {
 
     @Test
     void sendRecordsHistoryOncePerIdempotencyKeyAndDispatches() {
-        var first = announcements.send(new Target("ALL", null, null), " 점검 안내 ", "오늘 밤 점검이 있어요.", false,
+        var first = send(new Target("ALL", null, null), " 점검 안내 ", "오늘 밤 점검이 있어요.", false,
             "key-1", "ops@example.com");
-        var again = announcements.send(new Target("ALL", null, null), "다른 제목", "다른 내용", false, "key-1",
+        var again = send(new Target("ALL", null, null), "다른 제목", "다른 내용", false, "key-1",
             "ops@example.com");
         assertThat(again.id()).isEqualTo(first.id());
         assertThat(first.title()).isEqualTo("점검 안내");
         assertThat(first.recipientCount()).isEqualTo(2);
         assertThat(first.status()).isEqualTo("QUEUED");
-        verify(dispatcher, times(1)).dispatch(anyLong(), anyString(), anyString(), anyString(),
-            any(MapSqlParameterSource.class));
+        verify(dispatcher, times(1)).dispatch(any(AdminAnnouncementDelivery.class));
         assertThat(announcements.list(null, 20).items()).hasSize(1);
         assertThat(em.createQuery("select count(n) from Notification n", Long.class).getSingleResult()).isZero();
     }
@@ -100,19 +101,18 @@ class AdminAnnouncementServiceTest {
     @Test
     void quietHoursAndValidationBlockSending() {
         announcements.useClock(NIGHT);
-        assertThatThrownBy(() -> announcements.send(new Target("ALL", null, null), "제목", "내용", false, "k2",
+        assertThatThrownBy(() -> send(new Target("ALL", null, null), "제목", "내용", false, "k2",
             "ops")).isInstanceOf(GeneralException.class);
-        assertThat(announcements.send(new Target("ALL", null, null), "제목", "내용", true, "k3", "ops").id())
+        assertThat(send(new Target("ALL", null, null), "제목", "내용", true, "k3", "ops").id())
             .isNotNull();
         announcements.useClock(NOON);
-        assertThatThrownBy(() -> announcements.send(new Target("ALL", null, null), "x".repeat(51), "내용", false,
+        assertThatThrownBy(() -> send(new Target("ALL", null, null), "x".repeat(51), "내용", false,
             "k4", "ops")).isInstanceOf(GeneralException.class);
-        assertThatThrownBy(() -> announcements.send(new Target("MEMBERS", null, List.of(12L)), "제목", "내용", false,
+        assertThatThrownBy(() -> send(new Target("MEMBERS", null, List.of(12L)), "제목", "내용", false,
             "k5", "ops")).isInstanceOf(GeneralException.class);
-        assertThatThrownBy(() -> announcements.send(new Target("ALL", null, null), "제목", "내용", false, null,
+        assertThatThrownBy(() -> send(new Target("ALL", null, null), "제목", "내용", false, null,
             "ops")).isInstanceOf(GeneralException.class);
-        verify(dispatcher, times(1)).dispatch(anyLong(), anyString(), anyString(), anyString(),
-            any(MapSqlParameterSource.class));
+        verify(dispatcher, times(1)).dispatch(any(AdminAnnouncementDelivery.class));
     }
 
     @Test
@@ -126,11 +126,11 @@ class AdminAnnouncementServiceTest {
         when(push.send(any(Notification.class), anyList())).thenReturn(new PushNotificationResult(List.of("token-b")));
         var direct = new AdminAnnouncementDispatcher(jdbc, push);
         var params = new MapSqlParameterSource().addValue("groupId", null).addValue("memberIds", List.of(-1L));
-        direct.dispatch(500L, "제목", "내용", """
+        direct.dispatch(new AdminAnnouncementDelivery(500L, "제목", "내용", """
             SELECT DISTINCT t.fcm_token FROM member_push_token t JOIN member m ON m.id = t.member_id
             WHERE t.enabled = TRUE AND t.status = 'ACTIVE' AND t.deleted_at IS NULL
                 AND m.status = 'ACTIVE' AND m.deleted_at IS NULL
-            """, params);
+            """, params));
 
         @SuppressWarnings("unchecked")
         ArgumentCaptor<List<String>> tokens = ArgumentCaptor.forClass(List.class);
@@ -143,6 +143,12 @@ class AdminAnnouncementServiceTest {
         var item = announcements.list(null, 20).items().getFirst();
         assertThat(item.status()).isEqualTo("SENT");
         assertThat(item.invalidTokenCount()).isEqualTo(1);
-        verify(dispatcher, never()).dispatch(anyLong(), anyString(), anyString(), anyString(), any());
+        verify(dispatcher, never()).dispatch(any(AdminAnnouncementDelivery.class));
+    }
+
+    private AdminAnnouncementService.Item send(Target target, String title, String content, boolean allowQuietHours,
+        String idempotencyKey, String actor) {
+        return announcements.send(
+            new AdminAnnouncementSendCommand(target, title, content, allowQuietHours, idempotencyKey), actor);
     }
 }

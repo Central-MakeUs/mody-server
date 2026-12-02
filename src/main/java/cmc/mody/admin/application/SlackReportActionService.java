@@ -51,22 +51,25 @@ public class SlackReportActionService {
         return switch (kind) {
             case RECORD -> recordReportRepository
                 .findFirstByRecordIdAndResolutionIsNotNullAndDeletedAtIsNullOrderByResolvedAtDesc(targetId)
-                .map(report -> result(kind, targetId, report.getResolution().name(), report.getResolvedBy(),
-                    report.getResolvedAt()));
+                .map(report -> result(kind, targetId, new Resolved(report.getResolution().name(),
+                    report.getResolvedBy(), report.getResolvedAt())));
             case COMMENT -> commentReportRepository
                 .findFirstByCommentIdAndResolutionIsNotNullAndDeletedAtIsNullOrderByResolvedAtDesc(targetId)
-                .map(report -> result(kind, targetId, report.getResolution().name(), report.getResolvedBy(),
-                    report.getResolvedAt()));
+                .map(report -> result(kind, targetId, new Resolved(report.getResolution().name(),
+                    report.getResolvedBy(), report.getResolvedAt())));
         };
     }
 
-    private Result result(ReportKind kind, long targetId, String resolution, String resolvedBy,
-        LocalDateTime resolvedAt) {
+    private Result result(ReportKind kind, long targetId, Resolved resolved) {
+        String resolvedBy = resolved.resolvedBy();
         String slackUserId = resolvedBy == null ? null : accounts.findFirstByEmailAndSlackUserIdIsNotNull(resolvedBy)
             .map(AdminAccount::getSlackUserId).orElse(null);
-        return new Result(null, kind.name(), Long.toString(targetId), resolution, resolvedBy, slackUserId,
-            resolvedAt, 0);
+        return new Result(null, kind.name(), Long.toString(targetId), resolved.resolution(), resolvedBy, slackUserId,
+            resolved.resolvedAt(), 0);
     }
+
+    /** 신고 종류와 상관없이 가장 최근 처리 결과. */
+    private record Resolved(String resolution, String resolvedBy, LocalDateTime resolvedAt) { }
 
     public enum Action {
         HIDE, DISMISS;

@@ -15,7 +15,10 @@ import lombok.NoArgsConstructor;
  */
 @Getter
 @Entity
-@Table(name = "admin_audit_log", indexes = @Index(name = "idx_admin_audit_log_created_id", columnList = "created_at, id"))
+@Table(
+    name = "admin_audit_log",
+    indexes = @Index(name = "idx_admin_audit_log_created_id", columnList = "created_at, id")
+)
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class AdminAuditLog {
     @Id

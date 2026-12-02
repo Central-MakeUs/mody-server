@@ -1,5 +1,7 @@
 package cmc.mody.admin.application;
 
+import cmc.mody.admin.application.dto.AdminAnnouncementDelivery;
+import cmc.mody.admin.application.dto.AdminAnnouncementSendCommand;
 import cmc.mody.common.api.exception.GeneralException;
 import cmc.mody.common.api.status.ErrorStatus;
 import cmc.mody.common.id.IdGenerator;
@@ -57,43 +59,57 @@ public class AdminAnnouncementService {
     /**
      * 같은 idempotencyKey로 다시 요청하면 새로 보내지 않고 처음 결과를 돌려준다.
      */
-    public Item send(Target target, String title, String content, boolean allowQuietHours, String idempotencyKey,
-        String actor) {
+    public Item send(AdminAnnouncementSendCommand command, String actor) {
+        String idempotencyKey = command.idempotencyKey();
         if (!StringUtils.hasText(idempotencyKey) || idempotencyKey.length() > 64) {
             throw new GeneralException(ErrorStatus.BAD_REQUEST);
         }
-        List<Item> existing = find("a.idempotency_key = :key", new MapSqlParameterSource("key", idempotencyKey));
+        List<Item> existing = findByIdempotencyKey(idempotencyKey);
         if (!existing.isEmpty()) {
             return existing.getFirst();
         }
-        String safeTitle = text(title, MAX_TITLE);
-        String safeContent = text(content, MAX_CONTENT);
-        if (isQuietHours() && !allowQuietHours) {
-            throw new GeneralException(ErrorStatus.ADMIN_ANNOUNCEMENT_QUIET_HOURS);
-        }
-        Target normalized = normalize(target);
+        String safeTitle = text(command.title(), MAX_TITLE);
+        String safeContent = text(command.content(), MAX_CONTENT);
+        validateQuietHours(command.allowQuietHours());
+        Target normalized = normalize(command.target());
         Recipients recipients = recipients(normalized);
         if (recipients.memberCount() == 0) {
             throw new GeneralException(ErrorStatus.ADMIN_ANNOUNCEMENT_NO_RECIPIENT);
         }
         long id = ids.nextId();
         try {
-            jdbc.update("""
-                INSERT INTO admin_announcement (id, title, content, target_type, target_detail, recipient_count,
-                    token_count, invalid_token_count, send_status, idempotency_key, created_by, created_at)
-                VALUES (:id, :title, :content, :type, :detail, :recipients, :tokens, 0, 'QUEUED', :key, :actor,
-                    :createdAt)
-                """, new MapSqlParameterSource()
-                .addValue("id", id).addValue("title", safeTitle).addValue("content", safeContent)
-                .addValue("type", normalized.type()).addValue("detail", detail(normalized))
-                .addValue("recipients", recipients.memberCount()).addValue("tokens", recipients.tokenCount())
-                .addValue("key", idempotencyKey).addValue("actor", actor)
-                .addValue("createdAt", LocalDateTime.now(clock)));
+            insertAnnouncement(new NewAnnouncement(id, safeTitle, safeContent, idempotencyKey, actor), normalized,
+                recipients);
         } catch (DuplicateKeyException exception) {
-            return find("a.idempotency_key = :key", new MapSqlParameterSource("key", idempotencyKey)).getFirst();
+            return findByIdempotencyKey(idempotencyKey).getFirst();
         }
-        dispatcher.dispatch(id, safeTitle, safeContent, tokenQuery(normalized), targetParams(normalized));
+        dispatcher.dispatch(new AdminAnnouncementDelivery(id, safeTitle, safeContent, tokenQuery(normalized),
+            targetParams(normalized)));
         return find("a.id = :id", new MapSqlParameterSource("id", id)).getFirst();
+    }
+
+    private List<Item> findByIdempotencyKey(String idempotencyKey) {
+        return find("a.idempotency_key = :key", new MapSqlParameterSource("key", idempotencyKey));
+    }
+
+    private void validateQuietHours(boolean allowQuietHours) {
+        if (isQuietHours() && !allowQuietHours) {
+            throw new GeneralException(ErrorStatus.ADMIN_ANNOUNCEMENT_QUIET_HOURS);
+        }
+    }
+
+    private void insertAnnouncement(NewAnnouncement row, Target target, Recipients recipients) {
+        jdbc.update("""
+            INSERT INTO admin_announcement (id, title, content, target_type, target_detail, recipient_count,
+                token_count, invalid_token_count, send_status, idempotency_key, created_by, created_at)
+            VALUES (:id, :title, :content, :type, :detail, :recipients, :tokens, 0, 'QUEUED', :key, :actor,
+                :createdAt)
+            """, new MapSqlParameterSource()
+            .addValue("id", row.id()).addValue("title", row.title()).addValue("content", row.content())
+            .addValue("type", target.type()).addValue("detail", detail(target))
+            .addValue("recipients", recipients.memberCount()).addValue("tokens", recipients.tokenCount())
+            .addValue("key", row.idempotencyKey()).addValue("actor", row.actor())
+            .addValue("createdAt", LocalDateTime.now(clock)));
     }
 
     public Page list(String cursor, int size) {
@@ -243,6 +259,8 @@ public class AdminAnnouncementService {
     }
 
     private record Recipients(int memberCount, int tokenCount) { }
+
+    private record NewAnnouncement(long id, String title, String content, String idempotencyKey, String actor) { }
 
     public record Preview(String targetType, int recipientCount, int tokenCount, boolean quietHours,
         String groupName) { }
