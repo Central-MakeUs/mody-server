@@ -37,11 +37,11 @@ import cmc.mody.member.infrastructure.repository.MemberRepository;
 import cmc.mody.notification.application.NotificationRequestService;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
@@ -72,26 +72,24 @@ public class WeeklyChallengeService {
     @Transactional(readOnly = true)
     public WeeklyChallengeListResult getWeeklyChallenges(Long memberId, Long groupId) {
         validateGroupMembership(memberId, groupId);
+        LocalDate today = LocalDate.now();
         List<Challenge> weeklyChallenges = getWeeklyChallenges();
-        List<GroupChallenge> groupChallenges = getCurrentWeeklyGroupChallenges(groupId, weeklyChallenges);
+        List<GroupChallenge> groupChallenges = getCurrentWeeklyGroupChallenges(groupId, weeklyChallenges, today);
         if (groupChallenges.isEmpty()) {
             return new WeeklyChallengeListResult(List.of());
         }
 
         Map<Long, Challenge> challengesById = weeklyChallenges.stream()
             .collect(Collectors.toMap(Challenge::getId, Function.identity()));
-        Map<Long, List<ChallengeProof>> proofsByGroupChallengeId = challengeProofRepository
-            .findByGroupChallengeIdInAndDeletedAtIsNullOrderByUploadedAtAscIdAsc(groupChallengeIds(groupChallenges))
-            .stream()
-            .collect(Collectors.groupingBy(ChallengeProof::getGroupChallengeId));
+        Map<Long, List<ChallengeProof>> proofsByGroupChallengeId = getProofsByGroupChallengeId(groupChallenges);
         Map<Long, GroupMember> membersById = getJoinedGroupMembersById(groupId);
-
         return new WeeklyChallengeListResult(groupChallenges.stream()
             .map(groupChallenge -> toWeeklyChallengeSummary(
                 groupChallenge,
                 challengesById.get(groupChallenge.getChallengeId()),
                 proofsByGroupChallengeId.getOrDefault(groupChallenge.getId(), List.of()),
-                membersById
+                membersById,
+                today
             ))
             .toList());
     }
@@ -100,20 +98,12 @@ public class WeeklyChallengeService {
     public WeeklyChallengeDetailResult getWeeklyChallengeDetail(Long memberId, Long challengeId) {
         validateMember(memberId);
         Challenge challenge = getWeeklyChallenge(challengeId);
-        GlobalWeeklyChallenge globalWeeklyChallenge = globalWeeklyChallengeRepository
-            .findByChallengeIdAndDeletedAtIsNull(challengeId)
-            .orElseGet(() -> groupChallengeRepository
-                .findFirstByChallengeIdAndGlobalWeeklyChallengeIdIsNotNullAndDeletedAtIsNull(challengeId)
-                .flatMap(groupChallenge -> globalWeeklyChallengeRepository.findByIdAndDeletedAtIsNull(
-                    groupChallenge.getGlobalWeeklyChallengeId()
-                ))
-                .orElseThrow(() -> new GeneralException(ErrorStatus.CHALLENGE_NOT_FOUND)));
-        int remainingDays = Math.toIntExact(ChronoUnit.DAYS.between(LocalDate.now(), globalWeeklyChallenge.getEndsOn()));
+        GlobalWeeklyChallenge globalWeeklyChallenge = getGlobalWeeklyChallengeOf(challengeId);
         return new WeeklyChallengeDetailResult(
             challenge.getId(),
             challenge.getTitle(),
             challenge.getDescription(),
-            remainingDays
+            globalWeeklyChallenge.remainingDaysFrom(LocalDate.now())
         );
     }
 
@@ -143,36 +133,18 @@ public class WeeklyChallengeService {
     ) {
         ModyGroup group = validateGroupMembership(memberId, groupId);
         GroupChallenge groupChallenge = getWeeklyGroupChallenge(groupId, groupChallengeId);
-        if (groupChallenge.getGroupChallengeStatus() == GroupChallengeStatus.COMPLETED) {
-            throw new GeneralException(ErrorStatus.CHALLENGE_ALREADY_COMPLETED);
-        }
-        LocalDate today = LocalDate.now();
-        if (groupChallenge.getGroupChallengeStatus() != GroupChallengeStatus.IN_PROGRESS
-            || today.isBefore(groupChallenge.getStartsOn())
-            || today.isAfter(groupChallenge.getEndsOn())) {
-            throw new GeneralException(ErrorStatus.CHALLENGE_VALIDATION_FAILED);
-        }
-        boolean alreadyProved = challengeProofRepository.existsByGroupChallengeIdAndMemberIdAndDeletedAtIsNull(
-            groupChallenge.getId(),
-            memberId
-        );
-        if (alreadyProved) {
-            throw new GeneralException(ErrorStatus.CHALLENGE_PROOF_ALREADY_EXISTS);
-        }
+        LocalDateTime now = LocalDateTime.now();
+        groupChallenge.validateProofAcceptableOn(now.toLocalDate());
+        validateNotProvedYet(groupChallenge, memberId);
 
-        ChallengeProof proof = challengeProofRepository.save(new ChallengeProof(
+        ChallengeProof proof = challengeProofRepository.save(command.toEntity(
             idGenerator.nextId(),
             groupChallenge.getId(),
             memberId,
-            command.imageKey(),
-            command.imageCropRegion() == null ? null : command.imageCropRegion().x(),
-            command.imageCropRegion() == null ? null : command.imageCropRegion().y(),
-            command.imageCropRegion() == null ? null : command.imageCropRegion().width(),
-            command.imageCropRegion() == null ? null : command.imageCropRegion().height(),
-            LocalDateTime.now()
+            now
         ));
         eventPublisher.publishEvent(new ImageVariantRequestedEvent(proof.getImageKey()));
-        completeIfAllMembersProved(groupChallenge, group.getName());
+        completeIfAllMembersProved(groupChallenge, group.getName(), now);
         log.info("weekly challenge proved proofId={} groupChallengeId={} groupId={} imageKey={} crop={}",
             proof.getId(), groupChallenge.getId(), groupId, command.imageKey(), command.imageCropRegion());
         return new WeeklyChallengeProofCreateResult(
@@ -188,29 +160,13 @@ public class WeeklyChallengeService {
         validateGroupMembership(memberId, groupId);
         GroupChallenge groupChallenge = getWeeklyGroupChallenge(groupId, groupChallengeId);
         Challenge challenge = getWeeklyChallenge(groupChallenge.getChallengeId());
-        if (groupChallenge.getGroupChallengeStatus() != GroupChallengeStatus.COMPLETED) {
-            throw new GeneralException(ErrorStatus.CHALLENGE_NOT_COMPLETED);
-        }
+        groupChallenge.validateShareable();
 
-        List<ChallengeProof> proofs = challengeProofRepository
-            .findByGroupChallengeIdAndDeletedAtIsNullOrderByUploadedAtAscIdAsc(groupChallenge.getId());
-        if (proofs.isEmpty()) {
-            throw new GeneralException(ErrorStatus.CHALLENGE_PROOF_NOT_FOUND);
-        }
-
+        List<ChallengeProof> proofs = getProofsOrThrow(groupChallenge);
         WeeklyChallengeShareImageGenerator.GridSize gridSize = shareImageGenerator.calculateGridSize(proofs.size());
         String shareImageKey = shareImageKey(groupId, groupChallengeId);
         if (!imageObjectStorage.exists(shareImageKey)) {
-            Map<Long, GroupMember> membersById = getJoinedGroupMembersById(groupId);
-            List<WeeklyChallengeShareImageGenerator.ShareImageSource> sources = proofs.stream()
-                .map(proof -> toShareImageSource(proof, membersById.get(proof.getMemberId())))
-                .toList();
-            byte[] sharedImage = shareImageGenerator.generate(
-                challenge.getTitle(),
-                challenge.getDescription(),
-                sources,
-                gridSize
-            );
+            byte[] sharedImage = generateShareImage(groupId, challenge, proofs, gridSize);
             imageObjectStorage.write(shareImageKey, sharedImage, "image/jpeg");
         }
         return new WeeklyChallengeShareResult(
@@ -219,6 +175,28 @@ public class WeeklyChallengeService {
             gridSize.rows(),
             gridSize.columns()
         );
+    }
+
+    private List<ChallengeProof> getProofsOrThrow(GroupChallenge groupChallenge) {
+        List<ChallengeProof> proofs = challengeProofRepository
+            .findByGroupChallengeIdAndDeletedAtIsNullOrderByUploadedAtAscIdAsc(groupChallenge.getId());
+        if (proofs.isEmpty()) {
+            throw new GeneralException(ErrorStatus.CHALLENGE_PROOF_NOT_FOUND);
+        }
+        return proofs;
+    }
+
+    private byte[] generateShareImage(
+        Long groupId,
+        Challenge challenge,
+        List<ChallengeProof> proofs,
+        WeeklyChallengeShareImageGenerator.GridSize gridSize
+    ) {
+        Map<Long, GroupMember> membersById = getJoinedGroupMembersById(groupId);
+        List<WeeklyChallengeShareImageGenerator.ShareImageSource> sources = proofs.stream()
+            .map(proof -> toShareImageSource(proof, membersById.get(proof.getMemberId())))
+            .toList();
+        return shareImageGenerator.generate(challenge.getTitle(), challenge.getDescription(), sources, gridSize);
     }
 
     private WeeklyChallengeShareImageGenerator.ShareImageSource toShareImageSource(
@@ -237,10 +215,7 @@ public class WeeklyChallengeService {
     }
 
     private WeeklyChallengeShareImageGenerator.ImageCropRegion toGeneratorCropRegion(ChallengeProof proof) {
-        if (proof.getCropX() == null
-            || proof.getCropY() == null
-            || proof.getCropWidth() == null
-            || proof.getCropHeight() == null) {
+        if (!proof.hasCropRegion()) {
             return null;
         }
         return new WeeklyChallengeShareImageGenerator.ImageCropRegion(
@@ -252,7 +227,7 @@ public class WeeklyChallengeService {
     }
 
     private byte[] readProfileImage(String imageKey) {
-        if (imageKey == null || imageKey.isBlank() || imageKey.startsWith("http://") || imageKey.startsWith("https://")) {
+        if (imageKey == null || imageKey.isBlank() || isExternalUrl(imageKey)) {
             return null;
         }
         try {
@@ -265,21 +240,25 @@ public class WeeklyChallengeService {
         }
     }
 
-    private void completeIfAllMembersProved(GroupChallenge groupChallenge, String groupName) {
-        long joinedMemberCount = groupMemberRepository.countByGroupIdAndGroupMemberStatusAndDeletedAtIsNull(
-            groupChallenge.getGroupId(),
-            GroupMemberStatus.JOINED
+    private boolean isExternalUrl(String imageKey) {
+        return imageKey.startsWith("http://") || imageKey.startsWith("https://");
+    }
+
+    private void validateNotProvedYet(GroupChallenge groupChallenge, Long memberId) {
+        boolean alreadyProved = challengeProofRepository.existsByGroupChallengeIdAndMemberIdAndDeletedAtIsNull(
+            groupChallenge.getId(),
+            memberId
         );
-        if (joinedMemberCount == 0) {
+        if (alreadyProved) {
+            throw new GeneralException(ErrorStatus.CHALLENGE_PROOF_ALREADY_EXISTS);
+        }
+    }
+
+    private void completeIfAllMembersProved(GroupChallenge groupChallenge, String groupName, LocalDateTime now) {
+        if (!allJoinedMembersProved(groupChallenge)) {
             return;
         }
-
-        long proofCount = challengeProofRepository.countByGroupChallengeIdAndDeletedAtIsNull(groupChallenge.getId());
-        if (proofCount < joinedMemberCount) {
-            return;
-        }
-
-        groupChallenge.complete(LocalDateTime.now());
+        groupChallenge.complete(now);
         notificationRequestService.requestWeeklyChallengeCompleted(
             groupChallenge.getGroupId(),
             groupName,
@@ -287,13 +266,51 @@ public class WeeklyChallengeService {
         );
     }
 
-    private List<GroupChallenge> getCurrentWeeklyGroupChallenges(Long groupId, List<Challenge> weeklyChallenges) {
+    /** 그룹원이 아무도 없으면 완료하지 않는다. */
+    private boolean allJoinedMembersProved(GroupChallenge groupChallenge) {
+        long joinedMemberCount = groupMemberRepository.countByGroupIdAndGroupMemberStatusAndDeletedAtIsNull(
+            groupChallenge.getGroupId(),
+            GroupMemberStatus.JOINED
+        );
+        if (joinedMemberCount == 0) {
+            return false;
+        }
+        long proofCount = challengeProofRepository.countByGroupChallengeIdAndDeletedAtIsNull(groupChallenge.getId());
+        return proofCount >= joinedMemberCount;
+    }
+
+    private GlobalWeeklyChallenge getGlobalWeeklyChallengeOf(Long challengeId) {
+        return globalWeeklyChallengeRepository.findByChallengeIdAndDeletedAtIsNull(challengeId)
+            .or(() -> findGlobalWeeklyChallengeByGroupCopy(challengeId))
+            .orElseThrow(() -> new GeneralException(ErrorStatus.CHALLENGE_NOT_FOUND));
+    }
+
+    /** 그룹별 사본 challengeId로 들어온 상세 조회는 사본이 가리키는 원본으로 찾는다. */
+    private Optional<GlobalWeeklyChallenge> findGlobalWeeklyChallengeByGroupCopy(Long challengeId) {
+        return groupChallengeRepository
+            .findFirstByChallengeIdAndGlobalWeeklyChallengeIdIsNotNullAndDeletedAtIsNull(challengeId)
+            .flatMap(groupChallenge -> globalWeeklyChallengeRepository.findByIdAndDeletedAtIsNull(
+                groupChallenge.getGlobalWeeklyChallengeId()
+            ));
+    }
+
+    private Map<Long, List<ChallengeProof>> getProofsByGroupChallengeId(List<GroupChallenge> groupChallenges) {
+        return challengeProofRepository
+            .findByGroupChallengeIdInAndDeletedAtIsNullOrderByUploadedAtAscIdAsc(groupChallengeIds(groupChallenges))
+            .stream()
+            .collect(Collectors.groupingBy(ChallengeProof::getGroupChallengeId));
+    }
+
+    private List<GroupChallenge> getCurrentWeeklyGroupChallenges(
+        Long groupId,
+        List<Challenge> weeklyChallenges,
+        LocalDate today
+    ) {
         List<Long> weeklyChallengeIds = challengeIds(weeklyChallenges);
         if (weeklyChallengeIds.isEmpty()) {
             return List.of();
         }
 
-        LocalDate today = LocalDate.now();
         return groupChallengeRepository
             .findByGroupIdAndChallengeIdInAndGroupChallengeStatusInAndStartsOnLessThanEqualAndEndsOnGreaterThanEqualAndDeletedAtIsNullOrderByEndsOnAscIdAsc(
                 groupId,
@@ -320,7 +337,8 @@ public class WeeklyChallengeService {
         GroupChallenge groupChallenge,
         Challenge challenge,
         List<ChallengeProof> proofs,
-        Map<Long, GroupMember> membersById
+        Map<Long, GroupMember> membersById,
+        LocalDate today
     ) {
         if (challenge == null) {
             throw new GeneralException(ErrorStatus.CHALLENGE_NOT_FOUND);
@@ -333,8 +351,8 @@ public class WeeklyChallengeService {
             groupChallenge.getDueDayOfWeek().name(),
             groupChallenge.getStartsOn(),
             groupChallenge.getEndsOn(),
-            Math.toIntExact(ChronoUnit.DAYS.between(LocalDate.now(), groupChallenge.getEndsOn())),
-            groupChallenge.getGroupChallengeStatus() == GroupChallengeStatus.COMPLETED,
+            groupChallenge.remainingDaysFrom(today),
+            groupChallenge.isCompleted(),
             proofs.size(),
             representativeParticipantNickname(participants),
             representativeParticipants(participants)

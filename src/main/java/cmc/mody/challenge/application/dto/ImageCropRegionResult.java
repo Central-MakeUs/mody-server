@@ -10,10 +10,7 @@ public record ImageCropRegionResult(
     BigDecimal height
 ) {
     public static ImageCropRegionResult from(ChallengeProof proof) {
-        if (proof.getCropX() == null
-            || proof.getCropY() == null
-            || proof.getCropWidth() == null
-            || proof.getCropHeight() == null) {
+        if (!proof.hasCropRegion()) {
             return null;
         }
         return new ImageCropRegionResult(

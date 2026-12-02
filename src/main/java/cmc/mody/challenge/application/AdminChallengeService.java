@@ -32,10 +32,11 @@ public class AdminChallengeService {
     private final GroupChallengeRepository groupChallengeRepository;
 
     @Transactional
-    public AdminWeeklyChallengeCreateResult createWeeklyChallenge(Long groupId, AdminWeeklyChallengeCreateCommand command) {
-        modyGroupRepository.findById(groupId)
-            .filter(ModyGroup::isActive)
-            .orElseThrow(() -> new GeneralException(ErrorStatus.GROUP_NOT_FOUND));
+    public AdminWeeklyChallengeCreateResult createWeeklyChallenge(
+        Long groupId,
+        AdminWeeklyChallengeCreateCommand command
+    ) {
+        validateGroup(groupId);
 
         Challenge challenge = challengeRepository.save(new Challenge(
             idGenerator.nextId(),
@@ -73,7 +74,10 @@ public class AdminChallengeService {
         return new AdminWeeklyChallengeListResult(groupChallenges.stream()
             .filter(groupChallenge -> groupChallenge.getGlobalWeeklyChallengeId() == null)
             .filter(groupChallenge -> challengesById.containsKey(groupChallenge.getChallengeId()))
-            .map(groupChallenge -> AdminWeeklyChallengeResult.from(groupChallenge, challengesById.get(groupChallenge.getChallengeId())))
+            .map(groupChallenge -> AdminWeeklyChallengeResult.from(
+                groupChallenge,
+                challengesById.get(groupChallenge.getChallengeId())
+            ))
             .toList());
     }
 
@@ -84,9 +88,7 @@ public class AdminChallengeService {
         AdminWeeklyChallengeUpdateCommand command
     ) {
         validateGroup(groupId);
-        GroupChallenge groupChallenge = groupChallengeRepository.findByIdAndGroupIdAndDeletedAtIsNull(groupChallengeId, groupId)
-            .orElseThrow(() -> new GeneralException(ErrorStatus.CHALLENGE_NOT_FOUND));
-        validateLegacyWeeklyChallenge(groupChallenge);
+        GroupChallenge groupChallenge = getLegacyWeeklyGroupChallenge(groupId, groupChallengeId);
         Challenge challenge = challengeRepository.findByIdAndChallengeTypeAndDeletedAtIsNull(
                 groupChallenge.getChallengeId(),
                 ChallengeType.PHOTO
@@ -100,9 +102,7 @@ public class AdminChallengeService {
     @Transactional
     public void deleteWeeklyChallenge(Long groupId, Long groupChallengeId) {
         validateGroup(groupId);
-        GroupChallenge groupChallenge = groupChallengeRepository.findByIdAndGroupIdAndDeletedAtIsNull(groupChallengeId, groupId)
-            .orElseThrow(() -> new GeneralException(ErrorStatus.CHALLENGE_NOT_FOUND));
-        validateLegacyWeeklyChallenge(groupChallenge);
+        GroupChallenge groupChallenge = getLegacyWeeklyGroupChallenge(groupId, groupChallengeId);
         groupChallenge.delete();
     }
 
@@ -112,9 +112,14 @@ public class AdminChallengeService {
             .orElseThrow(() -> new GeneralException(ErrorStatus.GROUP_NOT_FOUND));
     }
 
-    private void validateLegacyWeeklyChallenge(GroupChallenge groupChallenge) {
+    /** 관리자는 그룹 전용 주간 챌린지만 고친다. 전역 원본에서 온 사본은 전역 관리자 API로 다룬다. */
+    private GroupChallenge getLegacyWeeklyGroupChallenge(Long groupId, Long groupChallengeId) {
+        GroupChallenge groupChallenge = groupChallengeRepository
+            .findByIdAndGroupIdAndDeletedAtIsNull(groupChallengeId, groupId)
+            .orElseThrow(() -> new GeneralException(ErrorStatus.CHALLENGE_NOT_FOUND));
         if (groupChallenge.getGlobalWeeklyChallengeId() != null) {
             throw new GeneralException(ErrorStatus.CHALLENGE_VALIDATION_FAILED);
         }
+        return groupChallenge;
     }
 }

@@ -344,7 +344,11 @@ public class ChallengeController {
 
     public record WeeklyChallengeParticipantResponse(Long memberId, String nickname, String profileImageUrl) {
         public static WeeklyChallengeParticipantResponse from(WeeklyChallengeParticipantResult result) {
-            return new WeeklyChallengeParticipantResponse(result.memberId(), result.nickname(), result.profileImageUrl());
+            return new WeeklyChallengeParticipantResponse(
+                result.memberId(),
+                result.nickname(),
+                result.profileImageUrl()
+            );
         }
     }
 

@@ -154,7 +154,9 @@ public class AdminChallengeController {
 
     public record WeeklyChallengeListResponse(List<WeeklyChallengeResponse> challenges) {
         private static WeeklyChallengeListResponse from(AdminWeeklyChallengeListResult result) {
-            return new WeeklyChallengeListResponse(result.challenges().stream().map(WeeklyChallengeResponse::from).toList());
+            return new WeeklyChallengeListResponse(result.challenges().stream()
+                .map(WeeklyChallengeResponse::from)
+                .toList());
         }
     }
 

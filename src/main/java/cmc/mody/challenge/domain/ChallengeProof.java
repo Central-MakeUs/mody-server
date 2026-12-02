@@ -78,4 +78,9 @@ public class ChallengeProof extends BaseEntity {
         this.cropHeight = cropHeight;
         this.uploadedAt = uploadedAt;
     }
+
+    /** 크롭 영역은 네 값이 모두 있을 때만 유효하다. */
+    public boolean hasCropRegion() {
+        return cropX != null && cropY != null && cropWidth != null && cropHeight != null;
+    }
 }

@@ -39,6 +39,7 @@ import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
@@ -51,8 +52,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class StepChallengeService {
-    private static final LocalDate OPEN_ENDED_DATE = LocalDate.of(9999, 12, 31);
-
     private final IdGenerator idGenerator;
     private final MemberRepository memberRepository;
     private final ModyGroupRepository modyGroupRepository;
@@ -76,17 +75,11 @@ public class StepChallengeService {
     @Transactional
     public void initializeDefaultStepChallenge(Long groupId) {
         List<Challenge> challenges = getStepChallenges();
-        if (challenges.isEmpty() || getCurrentStepGroupChallengeOrNull(groupId, challengeIds(challenges)).isPresent()) {
+        if (challenges.isEmpty() || findCurrentStepGroupChallenge(groupId, challengeIds(challenges)).isPresent()) {
             return;
         }
-        Map<Long, Challenge> challengesById = challenges.stream()
-            .collect(Collectors.toMap(Challenge::getId, Function.identity()));
-        stepChallengeDetailRepository.findByChallengeIdInAndDeletedAtIsNull(challengeIds(challenges))
-            .stream()
-            .min(Comparator.comparingInt(StepChallengeDetail::getDisplayOrder))
-            .map(detail -> challengesById.get(detail.getChallengeId()))
-            .filter(java.util.Objects::nonNull)
-            .ifPresent(challenge -> startStepChallenge(groupId, challenge.getId()));
+        findFirstStepChallenge(challenges)
+            .ifPresent(challenge -> startStepChallenge(groupId, challenge.getId(), LocalDate.now()));
     }
 
     @Transactional(readOnly = true)
@@ -97,33 +90,13 @@ public class StepChallengeService {
             return new StepChallengeOptionListResult(List.of());
         }
 
-        Map<Long, Challenge> challengesById = challenges.stream()
-            .collect(Collectors.toMap(Challenge::getId, Function.identity()));
-        Long currentChallengeId = getCurrentStepGroupChallengeOrNull(groupId, challengeIds(challenges))
+        Long currentChallengeId = findCurrentStepGroupChallenge(groupId, challengeIds(challenges))
             .map(GroupChallenge::getChallengeId)
             .orElse(null);
-        Set<Long> completedChallengeIds = groupChallengeRepository
-            .findAllByGroupIdAndChallengeIdInAndGroupChallengeStatusAndDeletedAtIsNull(
-                groupId,
-                challengeIds(challenges),
-                GroupChallengeStatus.COMPLETED
-            )
-            .stream()
-            .map(GroupChallenge::getChallengeId)
-            .collect(Collectors.toSet());
-
-        List<StepChallengeOptionResult> options = stepChallengeDetailRepository
-            .findByChallengeIdInAndDeletedAtIsNull(challengeIds(challenges))
-            .stream()
-            .sorted(Comparator.comparingInt(StepChallengeDetail::getDisplayOrder))
-            .map(detail -> toStepChallengeOption(
-                detail,
-                challengesById.get(detail.getChallengeId()),
-                currentChallengeId,
-                completedChallengeIds
-            ))
-            .toList();
-        return new StepChallengeOptionListResult(options);
+        Set<Long> completedChallengeIds = findCompletedChallengeIds(groupId, challenges);
+        return new StepChallengeOptionListResult(
+            toStepChallengeOptions(challenges, currentChallengeId, completedChallengeIds)
+        );
     }
 
     @Transactional(readOnly = true)
@@ -134,20 +107,11 @@ public class StepChallengeService {
             return new WalkedRegionListResult(List.of());
         }
 
-        Map<Long, StepChallengeDetail> detailsByChallengeId = stepChallengeDetailRepository
-            .findByChallengeIdInAndDeletedAtIsNull(stepChallengeIds)
-            .stream()
-            .collect(Collectors.toMap(StepChallengeDetail::getChallengeId, Function.identity()));
-
-        List<WalkedRegionResult> regions = groupChallengeRepository
-            .findByGroupIdAndChallengeIdInAndGroupChallengeStatusInAndDeletedAtIsNullOrderByEndedAtAscIdAsc(
-                groupId,
-                stepChallengeIds,
-                List.of(GroupChallengeStatus.COMPLETED)
-            )
+        Map<Long, StepChallengeDetail> detailsByChallengeId = getStepChallengeDetailsByChallengeId(stepChallengeIds);
+        List<WalkedRegionResult> regions = findCompletedStepGroupChallenges(groupId, stepChallengeIds)
             .stream()
             .map(groupChallenge -> detailsByChallengeId.get(groupChallenge.getChallengeId()))
-            .filter(detail -> detail != null)
+            .filter(Objects::nonNull)
             .map(this::toWalkedRegion)
             .toList();
         return new WalkedRegionListResult(regions);
@@ -158,18 +122,9 @@ public class StepChallengeService {
         validateGroupMembership(memberId, groupId);
         GroupChallenge groupChallenge = getDisplayedStepGroupChallenge(groupId);
         Map<Long, Integer> stepCounts = getStepCountsByMember(groupChallenge);
-
-        List<GroupMember> members = groupMemberRepository
-            .findByGroupIdAndGroupMemberStatusAndDeletedAtIsNullOrderByJoinedAtAsc(groupId, GroupMemberStatus.JOINED)
-            .stream()
-            .sorted(Comparator
-                .comparingInt((GroupMember groupMember) -> stepCounts.getOrDefault(groupMember.getMemberId(), 0))
-                .reversed()
-                .thenComparing(GroupMember::getJoinedAt)
-                .thenComparing(GroupMember::getMemberId))
-            .toList();
-        return new StepRankingListResult(IntStream.range(0, members.size())
-            .mapToObj(index -> toStepRanking(index + 1, members.get(index), stepCounts))
+        List<GroupMember> rankedMembers = rankByStepCount(getJoinedGroupMembers(groupId), stepCounts);
+        return new StepRankingListResult(IntStream.range(0, rankedMembers.size())
+            .mapToObj(index -> toStepRanking(index + 1, rankedMembers.get(index), stepCounts))
             .toList());
     }
 
@@ -183,9 +138,9 @@ public class StepChallengeService {
         validateGroupMembership(memberId, groupId);
         Challenge challenge = getStepChallenge(command.challengeId());
         StepChallengeDetail detail = getStepChallengeDetail(challenge.getId());
-        Optional<GroupChallenge> currentGroupChallenge = getCurrentStepGroupChallengeOrNull(groupId);
+        Optional<GroupChallenge> currentGroupChallenge = findCurrentStepGroupChallenge(groupId);
         return currentGroupChallenge
-            .filter(groupChallenge -> groupChallenge.getChallengeId().equals(challenge.getId()))
+            .filter(groupChallenge -> groupChallenge.isFor(challenge.getId()))
             .map(groupChallenge -> toChangeResult(groupChallenge, challenge, detail, currentStepCount(groupChallenge)))
             .orElseGet(() -> changeToNewChallenge(groupId, challenge, detail, currentGroupChallenge));
     }
@@ -199,33 +154,16 @@ public class StepChallengeService {
         lockGroup(groupId);
         validateGroupMembership(memberId, groupId);
         GroupChallenge groupChallenge = getCurrentStepGroupChallenge(groupId);
-        if (command.recordedOn().isBefore(groupChallenge.getStartsOn())) {
-            throw new GeneralException(ErrorStatus.CHALLENGE_VALIDATION_FAILED);
-        }
+        groupChallenge.validateStepRecordDate(command.recordedOn());
 
-        stepRecordRepository.upsertDailyStepCount(
-            idGenerator.nextId(),
-            groupChallenge.getId(),
-            memberId,
-            command.recordedOn(),
-            command.stepCount(),
-            StepSource.API.name(),
-            LocalDateTime.now()
-        );
-        StepRecord stepRecord = stepRecordRepository
-            .findByGroupChallengeIdAndMemberIdAndRecordedOnAndDeletedAtIsNull(
-                groupChallenge.getId(),
-                memberId,
-                command.recordedOn()
-            )
-            .orElseThrow(() -> new IllegalStateException("저장한 걸음 수 기록을 찾을 수 없습니다."));
-
+        LocalDateTime now = LocalDateTime.now();
+        StepRecord stepRecord = saveDailyStepCount(groupChallenge, memberId, command, now);
         Challenge challenge = getStepChallenge(groupChallenge.getChallengeId());
         StepChallengeDetail detail = getStepChallengeDetail(challenge.getId());
         int currentStepCount = currentStepCount(groupChallenge);
-        boolean completed = currentStepCount >= detail.getTargetStepCount();
+        boolean completed = detail.isReachedBy(currentStepCount);
         if (completed) {
-            completeAndStartNext(groupChallenge, detail);
+            completeAndStartNext(groupChallenge, detail, now);
         }
         return new StepRecordUpsertResult(
             groupChallenge.getId(),
@@ -237,10 +175,39 @@ public class StepChallengeService {
         );
     }
 
-    private void completeAndStartNext(GroupChallenge groupChallenge, StepChallengeDetail detail) {
-        groupChallenge.complete(LocalDateTime.now());
-        Optional<StepChallengeDetail> nextDetail = getNextStepChallengeDetail(detail);
-        nextDetail.ifPresent(next -> startStepChallenge(groupChallenge.getGroupId(), next.getChallengeId()));
+    /** 같은 날짜를 다시 보내면 합산하지 않고 큰 값을 남긴다. 이 규칙은 upsert 쿼리가 원자적으로 지킨다. */
+    private StepRecord saveDailyStepCount(
+        GroupChallenge groupChallenge,
+        Long memberId,
+        StepRecordUpsertCommand command,
+        LocalDateTime now
+    ) {
+        stepRecordRepository.upsertDailyStepCount(
+            idGenerator.nextId(),
+            groupChallenge.getId(),
+            memberId,
+            command.recordedOn(),
+            command.stepCount(),
+            StepSource.API.name(),
+            now
+        );
+        return stepRecordRepository
+            .findByGroupChallengeIdAndMemberIdAndRecordedOnAndDeletedAtIsNull(
+                groupChallenge.getId(),
+                memberId,
+                command.recordedOn()
+            )
+            .orElseThrow(() -> new IllegalStateException("저장한 걸음 수 기록을 찾을 수 없습니다."));
+    }
+
+    private void completeAndStartNext(GroupChallenge groupChallenge, StepChallengeDetail detail, LocalDateTime now) {
+        groupChallenge.complete(now);
+        Optional<StepChallengeDetail> nextDetail = findNextStepChallengeDetail(detail);
+        nextDetail.ifPresent(next -> startStepChallenge(
+            groupChallenge.getGroupId(),
+            next.getChallengeId(),
+            now.toLocalDate()
+        ));
         notificationRequestService.requestStepChallengeCompleted(
             groupChallenge.getGroupId(),
             groupChallenge.getId(),
@@ -249,32 +216,93 @@ public class StepChallengeService {
         );
     }
 
-    private Optional<StepChallengeDetail> getNextStepChallengeDetail(StepChallengeDetail current) {
-        return stepChallengeDetailRepository.findByChallengeIdInAndDeletedAtIsNull(getStepChallengeIds())
-            .stream()
-            .filter(detail -> detail.getDisplayOrder() > current.getDisplayOrder())
-            .min(Comparator.comparingInt(StepChallengeDetail::getDisplayOrder));
-    }
-
-    private GroupChallenge startStepChallenge(Long groupId, Long challengeId) {
-        return groupChallengeRepository.save(new GroupChallenge(
-            idGenerator.nextId(),
-            groupId,
-            challengeId,
-            LocalDate.now(),
-            OPEN_ENDED_DATE
-        ));
-    }
-
     private StepChallengeChangeResult changeToNewChallenge(
         Long groupId,
         Challenge challenge,
         StepChallengeDetail detail,
         Optional<GroupChallenge> currentGroupChallenge
     ) {
-        currentGroupChallenge.ifPresent(groupChallenge -> groupChallenge.reset(LocalDateTime.now()));
-        GroupChallenge groupChallenge = startStepChallenge(groupId, challenge.getId());
+        LocalDateTime now = LocalDateTime.now();
+        currentGroupChallenge.ifPresent(groupChallenge -> groupChallenge.reset(now));
+        GroupChallenge groupChallenge = startStepChallenge(groupId, challenge.getId(), now.toLocalDate());
         return toChangeResult(groupChallenge, challenge, detail, 0);
+    }
+
+    private GroupChallenge startStepChallenge(Long groupId, Long challengeId, LocalDate startsOn) {
+        return groupChallengeRepository.save(
+            GroupChallenge.startStep(idGenerator.nextId(), groupId, challengeId, startsOn)
+        );
+    }
+
+    private Optional<Challenge> findFirstStepChallenge(List<Challenge> challenges) {
+        Map<Long, Challenge> challengesById = challengesById(challenges);
+        return stepChallengeDetailRepository.findByChallengeIdInAndDeletedAtIsNull(challengeIds(challenges))
+            .stream()
+            .min(Comparator.comparingInt(StepChallengeDetail::getDisplayOrder))
+            .map(detail -> challengesById.get(detail.getChallengeId()));
+    }
+
+    private Optional<StepChallengeDetail> findNextStepChallengeDetail(StepChallengeDetail current) {
+        return stepChallengeDetailRepository.findByChallengeIdInAndDeletedAtIsNull(getStepChallengeIds())
+            .stream()
+            .filter(detail -> detail.comesAfter(current))
+            .min(Comparator.comparingInt(StepChallengeDetail::getDisplayOrder));
+    }
+
+    private Set<Long> findCompletedChallengeIds(Long groupId, List<Challenge> challenges) {
+        return groupChallengeRepository
+            .findAllByGroupIdAndChallengeIdInAndGroupChallengeStatusAndDeletedAtIsNull(
+                groupId,
+                challengeIds(challenges),
+                GroupChallengeStatus.COMPLETED
+            )
+            .stream()
+            .map(GroupChallenge::getChallengeId)
+            .collect(Collectors.toSet());
+    }
+
+    private List<GroupChallenge> findCompletedStepGroupChallenges(Long groupId, List<Long> stepChallengeIds) {
+        return groupChallengeRepository
+            .findByGroupIdAndChallengeIdInAndGroupChallengeStatusInAndDeletedAtIsNullOrderByEndedAtAscIdAsc(
+                groupId,
+                stepChallengeIds,
+                List.of(GroupChallengeStatus.COMPLETED)
+            );
+    }
+
+    private Map<Long, StepChallengeDetail> getStepChallengeDetailsByChallengeId(List<Long> stepChallengeIds) {
+        return stepChallengeDetailRepository.findByChallengeIdInAndDeletedAtIsNull(stepChallengeIds)
+            .stream()
+            .collect(Collectors.toMap(StepChallengeDetail::getChallengeId, Function.identity()));
+    }
+
+    private List<StepChallengeOptionResult> toStepChallengeOptions(
+        List<Challenge> challenges,
+        Long currentChallengeId,
+        Set<Long> completedChallengeIds
+    ) {
+        Map<Long, Challenge> challengesById = challengesById(challenges);
+        return stepChallengeDetailRepository.findByChallengeIdInAndDeletedAtIsNull(challengeIds(challenges))
+            .stream()
+            .sorted(Comparator.comparingInt(StepChallengeDetail::getDisplayOrder))
+            .map(detail -> toStepChallengeOption(
+                detail,
+                challengesById.get(detail.getChallengeId()),
+                currentChallengeId,
+                completedChallengeIds
+            ))
+            .toList();
+    }
+
+    /** 걸음 수 내림차순, 먼저 들어온 순, 회원 id 순. 동점이어도 같은 순위를 주지 않는다(LLD-0021). */
+    private List<GroupMember> rankByStepCount(List<GroupMember> members, Map<Long, Integer> stepCounts) {
+        return members.stream()
+            .sorted(Comparator
+                .comparingInt((GroupMember groupMember) -> stepCounts.getOrDefault(groupMember.getMemberId(), 0))
+                .reversed()
+                .thenComparing(GroupMember::getJoinedAt)
+                .thenComparing(GroupMember::getMemberId))
+            .toList();
     }
 
     private StepChallengeStatusResult toStatusResult(
@@ -322,11 +350,7 @@ public class StepChallengeService {
             ));
     }
 
-    private StepRankingResult toStepRanking(
-        int rank,
-        GroupMember groupMember,
-        Map<Long, Integer> stepCounts
-    ) {
+    private StepRankingResult toStepRanking(int rank, GroupMember groupMember, Map<Long, Integer> stepCounts) {
         return new StepRankingResult(
             rank,
             groupMember.getMemberId(),
@@ -337,7 +361,33 @@ public class StepChallengeService {
     }
 
     private WalkedRegionResult toWalkedRegion(StepChallengeDetail detail) {
-        return new WalkedRegionResult(detail.getDestination(), "regions/" + detail.getDestination() + ".png");
+        return new WalkedRegionResult(detail.getDestination(), detail.regionImageKey());
+    }
+
+    private StepChallengeOptionResult toStepChallengeOption(
+        StepChallengeDetail detail,
+        Challenge challenge,
+        Long currentChallengeId,
+        Set<Long> completedChallengeIds
+    ) {
+        if (challenge == null) {
+            throw new GeneralException(ErrorStatus.CHALLENGE_NOT_FOUND);
+        }
+        return new StepChallengeOptionResult(
+            challenge.getId(),
+            challenge.getTitle(),
+            detail.getDeparture(),
+            detail.getDestination(),
+            detail.getDistanceKm().doubleValue(),
+            detail.getTargetStepCount(),
+            challenge.getId().equals(currentChallengeId),
+            completedChallengeIds.contains(challenge.getId())
+        );
+    }
+
+    private Map<Long, Challenge> challengesById(List<Challenge> challenges) {
+        return challenges.stream()
+            .collect(Collectors.toMap(Challenge::getId, Function.identity()));
     }
 
     private List<Long> challengeIds(List<Challenge> challenges) {
@@ -354,23 +404,29 @@ public class StepChallengeService {
         return challengeIds(getStepChallenges());
     }
 
+    private List<GroupMember> getJoinedGroupMembers(Long groupId) {
+        return groupMemberRepository
+            .findByGroupIdAndGroupMemberStatusAndDeletedAtIsNullOrderByJoinedAtAsc(groupId, GroupMemberStatus.JOINED);
+    }
+
     private GroupChallenge getCurrentStepGroupChallenge(Long groupId) {
-        return getCurrentStepGroupChallengeOrNull(groupId)
+        return findCurrentStepGroupChallenge(groupId)
             .orElseThrow(() -> new GeneralException(ErrorStatus.CHALLENGE_IN_PROGRESS_NOT_FOUND));
     }
 
+    /** 진행 중인 챌린지가 없으면 최근 완료한 챌린지를 보여준다. 마지막 챌린지까지 끝낸 그룹이 여기에 해당한다. */
     private GroupChallenge getDisplayedStepGroupChallenge(Long groupId) {
         List<Long> stepChallengeIds = getStepChallengeIds();
-        return getCurrentStepGroupChallengeOrNull(groupId, stepChallengeIds)
-            .or(() -> getLatestCompletedStepGroupChallengeOrNull(groupId, stepChallengeIds))
+        return findCurrentStepGroupChallenge(groupId, stepChallengeIds)
+            .or(() -> findLatestCompletedStepGroupChallenge(groupId, stepChallengeIds))
             .orElseThrow(() -> new GeneralException(ErrorStatus.CHALLENGE_IN_PROGRESS_NOT_FOUND));
     }
 
-    private Optional<GroupChallenge> getCurrentStepGroupChallengeOrNull(Long groupId) {
-        return getCurrentStepGroupChallengeOrNull(groupId, getStepChallengeIds());
+    private Optional<GroupChallenge> findCurrentStepGroupChallenge(Long groupId) {
+        return findCurrentStepGroupChallenge(groupId, getStepChallengeIds());
     }
 
-    private Optional<GroupChallenge> getCurrentStepGroupChallengeOrNull(Long groupId, List<Long> stepChallengeIds) {
+    private Optional<GroupChallenge> findCurrentStepGroupChallenge(Long groupId, List<Long> stepChallengeIds) {
         if (stepChallengeIds.isEmpty()) {
             return Optional.empty();
         }
@@ -381,7 +437,7 @@ public class StepChallengeService {
         );
     }
 
-    private Optional<GroupChallenge> getLatestCompletedStepGroupChallengeOrNull(Long groupId, List<Long> stepChallengeIds) {
+    private Optional<GroupChallenge> findLatestCompletedStepGroupChallenge(Long groupId, List<Long> stepChallengeIds) {
         if (stepChallengeIds.isEmpty()) {
             return Optional.empty();
         }
@@ -426,26 +482,5 @@ public class StepChallengeService {
     private StepChallengeDetail getStepChallengeDetail(Long challengeId) {
         return stepChallengeDetailRepository.findByChallengeIdAndDeletedAtIsNull(challengeId)
             .orElseThrow(() -> new GeneralException(ErrorStatus.CHALLENGE_NOT_FOUND));
-    }
-
-    private StepChallengeOptionResult toStepChallengeOption(
-        StepChallengeDetail detail,
-        Challenge challenge,
-        Long currentChallengeId,
-        Set<Long> completedChallengeIds
-    ) {
-        if (challenge == null) {
-            throw new GeneralException(ErrorStatus.CHALLENGE_NOT_FOUND);
-        }
-        return new StepChallengeOptionResult(
-            challenge.getId(),
-            challenge.getTitle(),
-            detail.getDeparture(),
-            detail.getDestination(),
-            detail.getDistanceKm().doubleValue(),
-            detail.getTargetStepCount(),
-            challenge.getId().equals(currentChallengeId),
-            completedChallengeIds.contains(challenge.getId())
-        );
     }
 }
