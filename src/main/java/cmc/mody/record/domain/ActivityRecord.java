@@ -2,12 +2,13 @@ package cmc.mody.record.domain;
 
 import cmc.mody.common.domain.BaseEntity;
 import jakarta.persistence.Column;
+import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Index;
 import jakarta.persistence.Table;
-import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import lombok.AccessLevel;
@@ -50,17 +51,9 @@ public class ActivityRecord extends BaseEntity {
     @Column(name = "image_key", nullable = false, length = 500)
     private String imageKey;
 
-    @Column(name = "crop_x", precision = 19, scale = 17)
-    private BigDecimal cropX;
-
-    @Column(name = "crop_y", precision = 19, scale = 17)
-    private BigDecimal cropY;
-
-    @Column(name = "crop_width", precision = 19, scale = 17)
-    private BigDecimal cropWidth;
-
-    @Column(name = "crop_height", precision = 19, scale = 17)
-    private BigDecimal cropHeight;
+    /** 크롭 정보가 없으면 null이다. */
+    @Embedded
+    private ImageCrop imageCrop;
 
     @Column(name = "uploaded_at", nullable = false)
     private LocalDateTime uploadedAt;
@@ -75,10 +68,23 @@ public class ActivityRecord extends BaseEntity {
         Integer exerciseDurationMinutes,
         String exerciseName,
         String imageKey,
-        BigDecimal cropX,
-        BigDecimal cropY,
-        BigDecimal cropWidth,
-        BigDecimal cropHeight,
+        LocalDateTime uploadedAt
+    ) {
+        this(id, memberId, groupId, recordType, mealTime, menu, exerciseDurationMinutes, exerciseName, imageKey,
+            null, uploadedAt);
+    }
+
+    private ActivityRecord(
+        Long id,
+        Long memberId,
+        Long groupId,
+        RecordType recordType,
+        LocalTime mealTime,
+        String menu,
+        Integer exerciseDurationMinutes,
+        String exerciseName,
+        String imageKey,
+        ImageCrop imageCrop,
         LocalDateTime uploadedAt
     ) {
         super(id);
@@ -90,43 +96,10 @@ public class ActivityRecord extends BaseEntity {
         this.exerciseDurationMinutes = exerciseDurationMinutes;
         this.exerciseName = exerciseName;
         this.imageKey = imageKey;
-        this.cropX = cropX;
-        this.cropY = cropY;
-        this.cropWidth = cropWidth;
-        this.cropHeight = cropHeight;
+        this.imageCrop = imageCrop;
         this.uploadedAt = uploadedAt;
     }
 
-    public ActivityRecord(
-        Long id,
-        Long memberId,
-        Long groupId,
-        RecordType recordType,
-        LocalTime mealTime,
-        String menu,
-        Integer exerciseDurationMinutes,
-        String exerciseName,
-        String imageKey,
-        LocalDateTime uploadedAt
-    ) {
-        this(
-            id,
-            memberId,
-            groupId,
-            recordType,
-            mealTime,
-            menu,
-            exerciseDurationMinutes,
-            exerciseName,
-            imageKey,
-            null,
-            null,
-            null,
-            null,
-            uploadedAt
-        );
-    }
-
     public static ActivityRecord meal(
         Long id,
         Long memberId,
@@ -134,28 +107,11 @@ public class ActivityRecord extends BaseEntity {
         LocalTime mealTime,
         String menu,
         String imageKey,
-        BigDecimal cropX,
-        BigDecimal cropY,
-        BigDecimal cropWidth,
-        BigDecimal cropHeight,
+        ImageCrop imageCrop,
         LocalDateTime uploadedAt
     ) {
-        return new ActivityRecord(
-            id,
-            memberId,
-            groupId,
-            RecordType.MEAL,
-            mealTime,
-            menu,
-            null,
-            null,
-            imageKey,
-            cropX,
-            cropY,
-            cropWidth,
-            cropHeight,
-            uploadedAt
-        );
+        return new ActivityRecord(id, memberId, groupId, RecordType.MEAL, mealTime, menu, null, null, imageKey,
+            imageCrop, uploadedAt);
     }
 
     public static ActivityRecord meal(
@@ -167,7 +123,7 @@ public class ActivityRecord extends BaseEntity {
         String imageKey,
         LocalDateTime uploadedAt
     ) {
-        return meal(id, memberId, groupId, mealTime, menu, imageKey, null, null, null, null, uploadedAt);
+        return meal(id, memberId, groupId, mealTime, menu, imageKey, null, uploadedAt);
     }
 
     public static ActivityRecord exercise(
@@ -177,28 +133,11 @@ public class ActivityRecord extends BaseEntity {
         Integer exerciseDurationMinutes,
         String exerciseName,
         String imageKey,
-        BigDecimal cropX,
-        BigDecimal cropY,
-        BigDecimal cropWidth,
-        BigDecimal cropHeight,
+        ImageCrop imageCrop,
         LocalDateTime uploadedAt
     ) {
-        return new ActivityRecord(
-            id,
-            memberId,
-            groupId,
-            RecordType.EXERCISE,
-            null,
-            null,
-            exerciseDurationMinutes,
-            exerciseName,
-            imageKey,
-            cropX,
-            cropY,
-            cropWidth,
-            cropHeight,
-            uploadedAt
-        );
+        return new ActivityRecord(id, memberId, groupId, RecordType.EXERCISE, null, null, exerciseDurationMinutes,
+            exerciseName, imageKey, imageCrop, uploadedAt);
     }
 
     public static ActivityRecord exercise(
@@ -210,19 +149,24 @@ public class ActivityRecord extends BaseEntity {
         String imageKey,
         LocalDateTime uploadedAt
     ) {
-        return exercise(
-            id,
-            memberId,
-            groupId,
-            exerciseDurationMinutes,
-            exerciseName,
-            imageKey,
-            null,
-            null,
-            null,
-            null,
-            uploadedAt
-        );
+        return exercise(id, memberId, groupId, exerciseDurationMinutes, exerciseName, imageKey, null, uploadedAt);
+    }
+
+    public boolean isWrittenBy(Long memberId) {
+        return this.memberId.equals(memberId);
+    }
+
+    /** 기록을 올린 날(KST). */
+    public LocalDate recordedOn() {
+        return uploadedAt.toLocalDate();
+    }
+
+    /** 식단은 사용자가 고른 식사 시간, 운동은 올린 시각(분 단위)이다. */
+    public LocalTime recordedTime() {
+        if (recordType == RecordType.MEAL) {
+            return mealTime;
+        }
+        return uploadedAt.toLocalTime().withSecond(0).withNano(0);
     }
 
     public void update(
