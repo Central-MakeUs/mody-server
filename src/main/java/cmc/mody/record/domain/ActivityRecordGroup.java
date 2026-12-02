@@ -41,4 +41,9 @@ public class ActivityRecordGroup extends BaseEntity {
         this.memberId = memberId;
         this.uploadedAt = uploadedAt;
     }
+
+    /** 기록을 그룹에 공유한다. 작성자와 올린 시각은 원본 기록을 따른다. */
+    public static ActivityRecordGroup share(Long id, ActivityRecord record, Long groupId) {
+        return new ActivityRecordGroup(id, record.getId(), groupId, record.getMemberId(), record.getUploadedAt());
+    }
 }

@@ -84,6 +84,11 @@ public class GroupMember extends BaseEntity {
         delete();
     }
 
+    /** 그룹 닉네임이 없으면 회원 닉네임을 쓴다. */
+    public String displayName(Member member) {
+        return displayNickname == null ? member.getNickname() : displayNickname;
+    }
+
     public void updateDisplayNickname(String displayNickname) {
         this.displayNickname = displayNickname;
     }

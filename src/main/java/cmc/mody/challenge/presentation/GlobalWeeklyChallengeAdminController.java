@@ -1,11 +1,11 @@
 package cmc.mody.challenge.presentation;
 
 import cmc.mody.challenge.application.GlobalWeeklyChallengeService;
-import cmc.mody.challenge.application.GlobalWeeklyChallengeService.GlobalWeeklyChallengeCommand;
-import cmc.mody.challenge.application.GlobalWeeklyChallengeService.GlobalWeeklyChallengeCreateResult;
-import cmc.mody.challenge.application.GlobalWeeklyChallengeService.GlobalWeeklyChallengeListResult;
-import cmc.mody.challenge.application.GlobalWeeklyChallengeService.GlobalWeeklyChallengeResult;
-import cmc.mody.challenge.application.GlobalWeeklyChallengeService.GlobalWeeklyChallengeSyncResult;
+import cmc.mody.challenge.application.dto.GlobalWeeklyChallengeCommand;
+import cmc.mody.challenge.application.dto.GlobalWeeklyChallengeCreateResult;
+import cmc.mody.challenge.application.dto.GlobalWeeklyChallengeListResult;
+import cmc.mody.challenge.application.dto.GlobalWeeklyChallengeResult;
+import cmc.mody.challenge.application.dto.GlobalWeeklyChallengeSyncResult;
 import cmc.mody.common.admin.AdminAccessService;
 import cmc.mody.common.api.ApiResponse;
 import jakarta.validation.Valid;
@@ -16,10 +16,10 @@ import jakarta.validation.constraints.Size;
 import java.time.LocalDate;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;

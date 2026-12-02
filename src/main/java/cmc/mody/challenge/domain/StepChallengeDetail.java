@@ -49,4 +49,17 @@ public class StepChallengeDetail extends BaseEntity {
         this.targetStepCount = targetStepCount;
         this.displayOrder = displayOrder;
     }
+
+    public boolean isReachedBy(int stepCount) {
+        return stepCount >= targetStepCount;
+    }
+
+    public boolean comesAfter(StepChallengeDetail other) {
+        return displayOrder > other.displayOrder;
+    }
+
+    /** 지역 이미지는 스토리지 키 정책이 없어 도착지 이름 규칙으로 만든다(LLD-0021). */
+    public String regionImageKey() {
+        return "regions/" + destination + ".png";
+    }
 }

@@ -2,18 +2,44 @@ package cmc.mody.challenge.presentation;
 
 import cmc.mody.auth.presentation.support.CurrentMember;
 import cmc.mody.challenge.application.ChallengeHomeService;
-import cmc.mody.challenge.application.ChallengeHomeService.NudgeResult;
 import cmc.mody.challenge.application.StepChallengeService;
 import cmc.mody.challenge.application.WeeklyChallengeService;
+import cmc.mody.challenge.application.dto.ChallengeSummaryResult;
+import cmc.mody.challenge.application.dto.ImageCropRegionCommand;
+import cmc.mody.challenge.application.dto.ImageCropRegionResult;
+import cmc.mody.challenge.application.dto.NudgeButtonStatus;
+import cmc.mody.challenge.application.dto.NudgeResult;
+import cmc.mody.challenge.application.dto.NudgeTargetListResult;
+import cmc.mody.challenge.application.dto.NudgeTargetResult;
+import cmc.mody.challenge.application.dto.StepChallengeChangeCommand;
+import cmc.mody.challenge.application.dto.StepChallengeChangeResult;
+import cmc.mody.challenge.application.dto.StepChallengeOptionListResult;
+import cmc.mody.challenge.application.dto.StepChallengeOptionResult;
+import cmc.mody.challenge.application.dto.StepChallengeStatusResult;
+import cmc.mody.challenge.application.dto.StepRankingListResult;
+import cmc.mody.challenge.application.dto.StepRankingResult;
+import cmc.mody.challenge.application.dto.StepRecordUpsertCommand;
+import cmc.mody.challenge.application.dto.StepRecordUpsertResult;
+import cmc.mody.challenge.application.dto.WalkedRegionListResult;
+import cmc.mody.challenge.application.dto.WalkedRegionResult;
+import cmc.mody.challenge.application.dto.WeeklyChallengeDetailResult;
+import cmc.mody.challenge.application.dto.WeeklyChallengeListResult;
+import cmc.mody.challenge.application.dto.WeeklyChallengeParticipantResult;
+import cmc.mody.challenge.application.dto.WeeklyChallengeProofCreateCommand;
+import cmc.mody.challenge.application.dto.WeeklyChallengeProofCreateResult;
+import cmc.mody.challenge.application.dto.WeeklyChallengeProofListResult;
+import cmc.mody.challenge.application.dto.WeeklyChallengeProofResult;
+import cmc.mody.challenge.application.dto.WeeklyChallengeShareResult;
+import cmc.mody.challenge.application.dto.WeeklyChallengeSummaryResult;
 import cmc.mody.challenge.domain.GroupChallengeStatus;
 import cmc.mody.common.api.ApiResponse;
 import io.swagger.v3.oas.annotations.Parameter;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.PastOrPresent;
 import jakarta.validation.constraints.PositiveOrZero;
@@ -46,7 +72,7 @@ public class ChallengeController {
         @Parameter(hidden = true) @CurrentMember Long memberId,
         @PathVariable Long groupId
     ) {
-        ChallengeHomeService.ChallengeSummaryResult result = challengeHomeService.getChallengeSummary(memberId, groupId);
+        ChallengeSummaryResult result = challengeHomeService.getChallengeSummary(memberId, groupId);
         return ApiResponse.ok(ChallengeSummaryResponse.from(result));
     }
 
@@ -55,7 +81,7 @@ public class ChallengeController {
         @Parameter(hidden = true) @CurrentMember Long memberId,
         @PathVariable Long groupId
     ) {
-        StepChallengeService.StepChallengeStatusResult result = stepChallengeService.getCurrentStepChallenge(
+        StepChallengeStatusResult result = stepChallengeService.getCurrentStepChallenge(
             memberId,
             groupId
         );
@@ -68,7 +94,7 @@ public class ChallengeController {
         @PathVariable Long groupId,
         @Valid @RequestBody StepRecordUpsertRequest request
     ) {
-        StepChallengeService.StepRecordUpsertResult result = stepChallengeService.upsertDailyStepRecord(
+        StepRecordUpsertResult result = stepChallengeService.upsertDailyStepRecord(
             memberId,
             groupId,
             request.toCommand()
@@ -81,7 +107,7 @@ public class ChallengeController {
         @Parameter(hidden = true) @CurrentMember Long memberId,
         @PathVariable Long groupId
     ) {
-        WeeklyChallengeService.WeeklyChallengeListResult result = weeklyChallengeService.getWeeklyChallenges(
+        WeeklyChallengeListResult result = weeklyChallengeService.getWeeklyChallenges(
             memberId,
             groupId
         );
@@ -93,7 +119,7 @@ public class ChallengeController {
         @Parameter(hidden = true) @CurrentMember Long memberId,
         @PathVariable Long groupId
     ) {
-        ChallengeHomeService.NudgeTargetListResult result = challengeHomeService.getNudgeTargets(memberId, groupId);
+        NudgeTargetListResult result = challengeHomeService.getNudgeTargets(memberId, groupId);
         return ApiResponse.ok(NudgeTargetListResponse.from(result));
     }
 
@@ -112,7 +138,7 @@ public class ChallengeController {
         @Parameter(hidden = true) @CurrentMember Long memberId,
         @PathVariable Long groupId
     ) {
-        StepChallengeService.WalkedRegionListResult result = stepChallengeService.getWalkedRegions(memberId, groupId);
+        WalkedRegionListResult result = stepChallengeService.getWalkedRegions(memberId, groupId);
         return ApiResponse.ok(WalkedRegionListResponse.from(result));
     }
 
@@ -121,7 +147,7 @@ public class ChallengeController {
         @Parameter(hidden = true) @CurrentMember Long memberId,
         @PathVariable Long groupId
     ) {
-        StepChallengeService.StepChallengeOptionListResult result = stepChallengeService.getStepChallengeOptions(
+        StepChallengeOptionListResult result = stepChallengeService.getStepChallengeOptions(
             memberId,
             groupId
         );
@@ -133,7 +159,7 @@ public class ChallengeController {
         @Parameter(hidden = true) @CurrentMember Long memberId,
         @PathVariable Long groupId
     ) {
-        StepChallengeService.StepRankingListResult result = stepChallengeService.getStepRankings(memberId, groupId);
+        StepRankingListResult result = stepChallengeService.getStepRankings(memberId, groupId);
         return ApiResponse.ok(StepRankingListResponse.from(result));
     }
 
@@ -143,7 +169,7 @@ public class ChallengeController {
         @PathVariable Long groupId,
         @Valid @RequestBody StepChallengeChangeRequest request
     ) {
-        StepChallengeService.StepChallengeChangeResult result = stepChallengeService.changeStepChallenge(
+        StepChallengeChangeResult result = stepChallengeService.changeStepChallenge(
             memberId,
             groupId,
             request.toCommand()
@@ -156,7 +182,7 @@ public class ChallengeController {
         @Parameter(hidden = true) @CurrentMember Long memberId,
         @PathVariable Long challengeId
     ) {
-        WeeklyChallengeService.WeeklyChallengeDetailResult result = weeklyChallengeService.getWeeklyChallengeDetail(
+        WeeklyChallengeDetailResult result = weeklyChallengeService.getWeeklyChallengeDetail(
             memberId,
             challengeId
         );
@@ -169,7 +195,7 @@ public class ChallengeController {
         @PathVariable Long groupId,
         @PathVariable Long groupChallengeId
     ) {
-        WeeklyChallengeService.WeeklyChallengeProofListResult result = weeklyChallengeService.getWeeklyChallengeProofs(
+        WeeklyChallengeProofListResult result = weeklyChallengeService.getWeeklyChallengeProofs(
             memberId,
             groupId,
             groupChallengeId
@@ -185,7 +211,7 @@ public class ChallengeController {
         @PathVariable Long groupChallengeId,
         @Valid @RequestBody WeeklyChallengeProofCreateRequest request
     ) {
-        WeeklyChallengeService.WeeklyChallengeProofCreateResult result = weeklyChallengeService.createWeeklyChallengeProof(
+        WeeklyChallengeProofCreateResult result = weeklyChallengeService.createWeeklyChallengeProof(
             memberId,
             groupId,
             groupChallengeId,
@@ -200,7 +226,7 @@ public class ChallengeController {
         @PathVariable Long groupId,
         @PathVariable Long groupChallengeId
     ) {
-        WeeklyChallengeService.WeeklyChallengeShareResult result = weeklyChallengeService.shareWeeklyChallenge(
+        WeeklyChallengeShareResult result = weeklyChallengeService.shareWeeklyChallenge(
             memberId,
             groupId,
             groupChallengeId
@@ -215,7 +241,7 @@ public class ChallengeController {
         int monthlyExerciseMinutes,
         int monthlyCompletedChallengeCount
     ) {
-        public static ChallengeSummaryResponse from(ChallengeHomeService.ChallengeSummaryResult result) {
+        public static ChallengeSummaryResponse from(ChallengeSummaryResult result) {
             return new ChallengeSummaryResponse(
                 result.daysTogether(),
                 result.allMemberRecordedDays(),
@@ -234,7 +260,7 @@ public class ChallengeController {
         LocalDateTime stepCountFetchFromAt,
         GroupChallengeStatus challengeStatus
     ) {
-        public static StepChallengeStatusResponse from(StepChallengeService.StepChallengeStatusResult result) {
+        public static StepChallengeStatusResponse from(StepChallengeStatusResult result) {
             return new StepChallengeStatusResponse(
                 result.groupChallengeId(),
                 result.title(),
@@ -253,8 +279,8 @@ public class ChallengeController {
         @PositiveOrZero(message = "걸음 수는 0 이상이어야 합니다.")
         int stepCount
     ) {
-        public StepChallengeService.StepRecordUpsertCommand toCommand() {
-            return new StepChallengeService.StepRecordUpsertCommand(recordedOn, stepCount);
+        public StepRecordUpsertCommand toCommand() {
+            return new StepRecordUpsertCommand(recordedOn, stepCount);
         }
     }
 
@@ -266,7 +292,7 @@ public class ChallengeController {
         int targetStepCount,
         boolean completed
     ) {
-        public static StepRecordUpsertResponse from(StepChallengeService.StepRecordUpsertResult result) {
+        public static StepRecordUpsertResponse from(StepRecordUpsertResult result) {
             return new StepRecordUpsertResponse(
                 result.groupChallengeId(),
                 result.recordedOn(),
@@ -279,7 +305,7 @@ public class ChallengeController {
     }
 
     public record WeeklyChallengeListResponse(List<WeeklyChallengeSummaryResponse> challenges) {
-        public static WeeklyChallengeListResponse from(WeeklyChallengeService.WeeklyChallengeListResult result) {
+        public static WeeklyChallengeListResponse from(WeeklyChallengeListResult result) {
             return new WeeklyChallengeListResponse(result.challenges().stream()
                 .map(WeeklyChallengeSummaryResponse::from)
                 .toList());
@@ -299,7 +325,7 @@ public class ChallengeController {
         String randomParticipantNickname,
         List<WeeklyChallengeParticipantResponse> participants
     ) {
-        public static WeeklyChallengeSummaryResponse from(WeeklyChallengeService.WeeklyChallengeSummaryResult result) {
+        public static WeeklyChallengeSummaryResponse from(WeeklyChallengeSummaryResult result) {
             return new WeeklyChallengeSummaryResponse(
                 result.groupChallengeId(),
                 result.challengeId(),
@@ -317,13 +343,17 @@ public class ChallengeController {
     }
 
     public record WeeklyChallengeParticipantResponse(Long memberId, String nickname, String profileImageUrl) {
-        public static WeeklyChallengeParticipantResponse from(WeeklyChallengeService.WeeklyChallengeParticipantResult result) {
-            return new WeeklyChallengeParticipantResponse(result.memberId(), result.nickname(), result.profileImageUrl());
+        public static WeeklyChallengeParticipantResponse from(WeeklyChallengeParticipantResult result) {
+            return new WeeklyChallengeParticipantResponse(
+                result.memberId(),
+                result.nickname(),
+                result.profileImageUrl()
+            );
         }
     }
 
     public record NudgeTargetListResponse(List<NudgeTargetResponse> members) {
-        public static NudgeTargetListResponse from(ChallengeHomeService.NudgeTargetListResult result) {
+        public static NudgeTargetListResponse from(NudgeTargetListResult result) {
             return new NudgeTargetListResponse(result.members().stream()
                 .map(NudgeTargetResponse::from)
                 .toList());
@@ -336,9 +366,9 @@ public class ChallengeController {
         String profileImageUrl,
         boolean recordedToday,
         boolean nudgedToday,
-        ChallengeHomeService.NudgeButtonStatus buttonStatus
+        NudgeButtonStatus buttonStatus
     ) {
-        public static NudgeTargetResponse from(ChallengeHomeService.NudgeTargetResult result) {
+        public static NudgeTargetResponse from(NudgeTargetResult result) {
             return new NudgeTargetResponse(
                 result.memberId(),
                 result.nickname(),
@@ -350,14 +380,14 @@ public class ChallengeController {
         }
     }
 
-    public record NudgeResponse(boolean nudgedToday, ChallengeHomeService.NudgeButtonStatus buttonStatus) {
+    public record NudgeResponse(boolean nudgedToday, NudgeButtonStatus buttonStatus) {
         public static NudgeResponse from(NudgeResult result) {
             return new NudgeResponse(result.nudgedToday(), result.buttonStatus());
         }
     }
 
     public record WalkedRegionListResponse(List<WalkedRegionResponse> regions) {
-        public static WalkedRegionListResponse from(StepChallengeService.WalkedRegionListResult result) {
+        public static WalkedRegionListResponse from(WalkedRegionListResult result) {
             return new WalkedRegionListResponse(result.regions().stream()
                 .map(WalkedRegionResponse::from)
                 .toList());
@@ -365,13 +395,13 @@ public class ChallengeController {
     }
 
     public record WalkedRegionResponse(String regionName, String regionImageUrl) {
-        public static WalkedRegionResponse from(StepChallengeService.WalkedRegionResult result) {
+        public static WalkedRegionResponse from(WalkedRegionResult result) {
             return new WalkedRegionResponse(result.regionName(), result.regionImageUrl());
         }
     }
 
     public record StepChallengeOptionListResponse(List<StepChallengeOptionResponse> options) {
-        public static StepChallengeOptionListResponse from(StepChallengeService.StepChallengeOptionListResult result) {
+        public static StepChallengeOptionListResponse from(StepChallengeOptionListResult result) {
             return new StepChallengeOptionListResponse(result.options().stream()
                 .map(StepChallengeOptionResponse::from)
                 .toList());
@@ -388,7 +418,7 @@ public class ChallengeController {
         boolean selected,
         boolean completed
     ) {
-        public static StepChallengeOptionResponse from(StepChallengeService.StepChallengeOptionResult result) {
+        public static StepChallengeOptionResponse from(StepChallengeOptionResult result) {
             return new StepChallengeOptionResponse(
                 result.challengeId(),
                 result.title(),
@@ -403,7 +433,7 @@ public class ChallengeController {
     }
 
     public record StepRankingListResponse(List<StepRankingResponse> rankings) {
-        public static StepRankingListResponse from(StepChallengeService.StepRankingListResult result) {
+        public static StepRankingListResponse from(StepRankingListResult result) {
             return new StepRankingListResponse(result.rankings().stream()
                 .map(StepRankingResponse::from)
                 .toList());
@@ -411,7 +441,7 @@ public class ChallengeController {
     }
 
     public record StepRankingResponse(int rank, Long memberId, String nickname, String profileImageUrl, int stepCount) {
-        public static StepRankingResponse from(StepChallengeService.StepRankingResult result) {
+        public static StepRankingResponse from(StepRankingResult result) {
             return new StepRankingResponse(
                 result.rank(),
                 result.memberId(),
@@ -426,8 +456,8 @@ public class ChallengeController {
         @NotNull(message = "챌린지 id는 필수입니다.")
         Long challengeId
     ) {
-        public StepChallengeService.StepChallengeChangeCommand toCommand() {
-            return new StepChallengeService.StepChallengeChangeCommand(challengeId);
+        public StepChallengeChangeCommand toCommand() {
+            return new StepChallengeChangeCommand(challengeId);
         }
     }
 
@@ -439,7 +469,7 @@ public class ChallengeController {
         int currentStepCount,
         LocalDateTime stepCountFetchFromAt
     ) {
-        public static StepChallengeChangeResponse from(StepChallengeService.StepChallengeChangeResult result) {
+        public static StepChallengeChangeResponse from(StepChallengeChangeResult result) {
             return new StepChallengeChangeResponse(
                 result.groupChallengeId(),
                 result.challengeId(),
@@ -452,7 +482,7 @@ public class ChallengeController {
     }
 
     public record WeeklyChallengeDetailResponse(Long challengeId, String title, String description, int remainingDays) {
-        public static WeeklyChallengeDetailResponse from(WeeklyChallengeService.WeeklyChallengeDetailResult result) {
+        public static WeeklyChallengeDetailResponse from(WeeklyChallengeDetailResult result) {
             return new WeeklyChallengeDetailResponse(
                 result.challengeId(),
                 result.title(),
@@ -463,7 +493,7 @@ public class ChallengeController {
     }
 
     public record WeeklyChallengeProofListResponse(List<WeeklyChallengeProofResponse> proofs) {
-        public static WeeklyChallengeProofListResponse from(WeeklyChallengeService.WeeklyChallengeProofListResult result) {
+        public static WeeklyChallengeProofListResponse from(WeeklyChallengeProofListResult result) {
             return new WeeklyChallengeProofListResponse(result.proofs().stream()
                 .map(WeeklyChallengeProofResponse::from)
                 .toList());
@@ -478,7 +508,7 @@ public class ChallengeController {
         String nickname,
         String profileImageUrl
     ) {
-        public static WeeklyChallengeProofResponse from(WeeklyChallengeService.WeeklyChallengeProofResult result) {
+        public static WeeklyChallengeProofResponse from(WeeklyChallengeProofResult result) {
             return new WeeklyChallengeProofResponse(
                 result.proofId(),
                 result.imageUrl(),
@@ -496,8 +526,8 @@ public class ChallengeController {
         @Valid
         ImageCropRegionRequest imageCropRegion
     ) {
-        public WeeklyChallengeService.WeeklyChallengeProofCreateCommand toCommand() {
-            return new WeeklyChallengeService.WeeklyChallengeProofCreateCommand(
+        public WeeklyChallengeProofCreateCommand toCommand() {
+            return new WeeklyChallengeProofCreateCommand(
                 imageKey,
                 imageCropRegion == null ? null : imageCropRegion.toCommand()
             );
@@ -511,7 +541,7 @@ public class ChallengeController {
         ImageCropRegionResponse imageCropRegion
     ) {
         public static WeeklyChallengeProofCreateResponse from(
-            WeeklyChallengeService.WeeklyChallengeProofCreateResult result
+            WeeklyChallengeProofCreateResult result
         ) {
             return new WeeklyChallengeProofCreateResponse(
                 result.proofId(),
@@ -528,7 +558,7 @@ public class ChallengeController {
         int rows,
         int columns
     ) {
-        public static WeeklyChallengeShareResponse from(WeeklyChallengeService.WeeklyChallengeShareResult result) {
+        public static WeeklyChallengeShareResponse from(WeeklyChallengeShareResult result) {
             return new WeeklyChallengeShareResponse(
                 result.imageUrl(),
                 ImageCropRegionResponse.from(result.imageCropRegion()),
@@ -571,8 +601,8 @@ public class ChallengeController {
             return isInsideImage(x, width) && isInsideImage(y, height);
         }
 
-        public WeeklyChallengeService.ImageCropRegionCommand toCommand() {
-            return new WeeklyChallengeService.ImageCropRegionCommand(x, y, fitInsideImage(x, width), fitInsideImage(y, height));
+        public ImageCropRegionCommand toCommand() {
+            return new ImageCropRegionCommand(x, y, fitInsideImage(x, width), fitInsideImage(y, height));
         }
 
         private static boolean isInsideImage(BigDecimal start, BigDecimal length) {
@@ -586,7 +616,7 @@ public class ChallengeController {
     }
 
     public record ImageCropRegionResponse(BigDecimal x, BigDecimal y, BigDecimal width, BigDecimal height) {
-        public static ImageCropRegionResponse from(WeeklyChallengeService.ImageCropRegionResult result) {
+        public static ImageCropRegionResponse from(ImageCropRegionResult result) {
             if (result == null) {
                 return null;
             }
