@@ -47,4 +47,22 @@ public class RecordComment extends BaseEntity {
         this.content = content;
         this.emojiId = emojiId;
     }
+
+    /**
+     * 입력한 댓글을 앞뒤 공백 없이 저장한다. 지원하는 이모지 토큰 하나뿐이면 이모지 댓글로 저장하고 content는 비운다.
+     */
+    public static RecordComment write(Long id, Long recordId, Long groupId, Long memberId, String rawContent) {
+        String content = rawContent.trim();
+        return CommentEmoji.findSingleEmojiId(content)
+            .map(emojiId -> new RecordComment(id, recordId, groupId, memberId, "", emojiId))
+            .orElseGet(() -> new RecordComment(id, recordId, groupId, memberId, content, null));
+    }
+
+    public boolean isWrittenBy(Long memberId) {
+        return this.memberId.equals(memberId);
+    }
+
+    public boolean isOn(Long recordId, Long groupId) {
+        return this.recordId.equals(recordId) && this.groupId.equals(groupId);
+    }
 }
