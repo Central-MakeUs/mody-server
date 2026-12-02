@@ -72,7 +72,9 @@ public class GroupService {
         Member member = getMember(memberId);
         validateJoinableGroupCount(memberId);
 
-        ModyGroup group = modyGroupRepository.save(new ModyGroup(idGenerator.nextId(), generateUniqueCode(), command.name()));
+        ModyGroup group = modyGroupRepository.save(
+            new ModyGroup(idGenerator.nextId(), generateUniqueCode(), command.name())
+        );
         addMember(group, member);
         initializeChallenges(group);
 

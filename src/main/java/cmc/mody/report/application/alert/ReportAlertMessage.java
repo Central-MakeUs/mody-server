@@ -75,7 +75,8 @@ public final class ReportAlertMessage {
     private static Map<String, Object> context(ReportFiledEvent event, String consoleBaseUrl) {
         String text = "신고 ID `%d`".formatted(event.reportId());
         if (StringUtils.hasText(consoleBaseUrl)) {
-            String url = trimSlash(consoleBaseUrl) + "/admin/reports?kind=" + (isRecord(event) ? "records" : "comments");
+            String kind = isRecord(event) ? "records" : "comments";
+            String url = trimSlash(consoleBaseUrl) + "/admin/reports?kind=" + kind;
             text = "신고 ID `%d` · <%s|콘솔에서 보기>".formatted(event.reportId(), url);
         }
         return Map.of("type", "context", "elements", List.of(mrkdwn(text)));
