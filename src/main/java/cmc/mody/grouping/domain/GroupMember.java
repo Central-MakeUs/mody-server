@@ -8,6 +8,7 @@ import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Index;
 import jakarta.persistence.Table;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -82,6 +83,14 @@ public class GroupMember extends BaseEntity {
         this.groupMemberStatus = GroupMemberStatus.LEFT;
         this.leftAt = leftAt;
         delete();
+    }
+
+    /** 그날 그룹에 속해 있었는지. 참여한 날부터 포함하고, 나간 날은 뺀다. */
+    public boolean wasJoinedOn(LocalDate date) {
+        LocalDate joinedDate = joinedAt.toLocalDate();
+        boolean joinedByThen = !joinedDate.isAfter(date);
+        boolean notLeftYet = leftAt == null || leftAt.toLocalDate().isAfter(date);
+        return joinedByThen && notLeftYet;
     }
 
     /** 그룹 닉네임이 없으면 회원 닉네임을 쓴다. */
