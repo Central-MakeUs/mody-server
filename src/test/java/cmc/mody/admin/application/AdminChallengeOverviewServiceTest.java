@@ -3,6 +3,7 @@ package cmc.mody.admin.application;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import cmc.mody.admin.application.dto.AdminWeeklyChallengeFilter;
 import cmc.mody.challenge.domain.Challenge;
 import cmc.mody.challenge.domain.ChallengeProof;
 import cmc.mody.challenge.domain.ChallengeType;
@@ -114,6 +115,7 @@ class AdminChallengeOverviewServiceTest {
     }
 
     private AdminChallengeOverviewService.Page list(Long group, String phase, String keyword, String cursor, int size) {
-        return overview.list(DAY.minusDays(7), DAY.plusDays(21), group, phase, keyword, cursor, size);
+        return overview.list(new AdminWeeklyChallengeFilter(DAY.minusDays(7), DAY.plusDays(21), group, phase, keyword),
+            cursor, size);
     }
 }

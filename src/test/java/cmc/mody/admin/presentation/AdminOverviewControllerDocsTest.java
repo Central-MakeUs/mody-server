@@ -9,8 +9,10 @@ import static org.springframework.restdocs.payload.PayloadDocumentation.subsecti
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import cmc.mody.admin.application.dto.AdminWeeklyChallengeFilter;
 import cmc.mody.admin.application.AdminChallengeOverviewService;
 import cmc.mody.admin.application.AdminFeedService;
+import cmc.mody.admin.application.dto.AdminFeedFilter;
 import cmc.mody.common.admin.AdminAccessService;
 import com.epages.restdocs.apispec.ResourceSnippetParameters;
 import java.time.LocalDate;
@@ -35,7 +37,7 @@ class AdminOverviewControllerDocsTest {
 
     @Test
     void summaryDocumentsCountsIndependentOfPagination() throws Exception {
-        given(feed.summary(FROM, TO, null, null, null, null, null, null))
+        given(feed.summary(new AdminFeedFilter(FROM, TO, null, null, null, null, null, null)))
             .willReturn(new AdminFeedService.Summary(287, 245, 39, 3, FROM, TO, "Asia/Seoul"));
         mvc.perform(get("/api/v1/admin/feed/summary").param("from", FROM.toString()).param("to", TO.toString())
             .header("X-Admin-Api-Key", "test-admin-key"))
@@ -60,7 +62,7 @@ class AdminOverviewControllerDocsTest {
     void overviewDocumentsGlobalAndGroupChallengeStatistics() throws Exception {
         var item = new AdminChallengeOverviewService.Item("50", "GLOBAL", "물 한 잔", "사진 인증", FROM, TO,
             "50", null, null, "ACTIVE", 181, 3, 2, 2);
-        given(overview.list(FROM, TO, null, "ALL", null, null, 24))
+        given(overview.list(new AdminWeeklyChallengeFilter(FROM, TO, null, "ALL", null), null, 24))
             .willReturn(new AdminChallengeOverviewService.Page(List.of(item), 1,
                 new AdminChallengeOverviewService.Summary(1, 1, 0, 0), false, null, FROM, TO, "Asia/Seoul"));
         mvc.perform(get("/api/v1/admin/challenge-overview").param("from", FROM.toString()).param("to", TO.toString())

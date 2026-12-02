@@ -48,23 +48,42 @@ public class AdminReportService {
         if (size < 1 || size > 100) {
             throw new GeneralException(ErrorStatus.BAD_REQUEST);
         }
+        var params = new MapSqlParameterSource().addValue("limit", size + 1);
+        StringBuilder having = stateCondition(state);
+        appendCursorCondition(having, cursor, params);
+        List<Row> rows = findReportedRecords(having, params);
+        boolean hasMore = rows.size() > size;
+        List<Row> page = hasMore ? rows.subList(0, size) : rows;
+        List<Item> items = enrich(page);
+        String next = hasMore ? encode(page.getLast()) : null;
+        return new Page(items, next, hasMore);
+    }
+
+    private static StringBuilder stateCondition(String state) {
         String normalized = StringUtils.hasText(state) ? state.trim().toUpperCase(Locale.ROOT) : "PENDING";
         if (!STATES.contains(normalized)) {
             throw new GeneralException(ErrorStatus.BAD_REQUEST);
         }
-        var params = new MapSqlParameterSource().addValue("limit", size + 1);
         StringBuilder having = new StringBuilder(" HAVING 1 = 1");
         if ("PENDING".equals(normalized)) {
             having.append(" AND SUM(CASE WHEN rr.resolution IS NULL THEN 1 ELSE 0 END) > 0");
         } else if ("RESOLVED".equals(normalized)) {
             having.append(" AND SUM(CASE WHEN rr.resolution IS NULL THEN 1 ELSE 0 END) = 0");
         }
-        if (StringUtils.hasText(cursor)) {
-            Cursor decoded = decode(cursor);
-            having.append(" AND (MAX(rr.created_at) < :cursorAt"
-                + " OR (MAX(rr.created_at) = :cursorAt AND rr.record_id < :cursorId))");
-            params.addValue("cursorAt", decoded.lastReportedAt()).addValue("cursorId", decoded.recordId());
+        return having;
+    }
+
+    private void appendCursorCondition(StringBuilder having, String cursor, MapSqlParameterSource params) {
+        if (!StringUtils.hasText(cursor)) {
+            return;
         }
+        Cursor decoded = decode(cursor);
+        having.append(" AND (MAX(rr.created_at) < :cursorAt"
+            + " OR (MAX(rr.created_at) = :cursorAt AND rr.record_id < :cursorId))");
+        params.addValue("cursorAt", decoded.lastReportedAt()).addValue("cursorId", decoded.recordId());
+    }
+
+    private List<Row> findReportedRecords(StringBuilder having, MapSqlParameterSource params) {
         String sql = """
             SELECT rr.record_id,
                 COUNT(*) AS report_count,
@@ -75,14 +94,9 @@ public class AdminReportService {
             FROM record_report rr WHERE %s
             GROUP BY rr.record_id
             """.formatted(LIVE_REPORT) + having + " ORDER BY last_reported_at DESC, rr.record_id DESC LIMIT :limit";
-        List<Row> rows = jdbc.query(sql, params, (rs, n) -> new Row(rs.getLong("record_id"),
+        return jdbc.query(sql, params, (rs, n) -> new Row(rs.getLong("record_id"),
             rs.getLong("report_count"), rs.getLong("pending_count"), time(rs, "first_reported_at"),
             time(rs, "last_reported_at"), time(rs, "resolved_at")));
-        boolean hasMore = rows.size() > size;
-        List<Row> page = hasMore ? rows.subList(0, size) : rows;
-        List<Item> items = enrich(page);
-        String next = hasMore ? encode(page.getLast()) : null;
-        return new Page(items, next, hasMore);
     }
 
     public Summary summary() {
@@ -135,6 +149,12 @@ public class AdminReportService {
             return List.of();
         }
         var ids = new MapSqlParameterSource("ids", rows.stream().map(Row::recordId).toList());
+        Map<Long, Item> records = findRecords(ids);
+        ReporterPreview preview = findReporterPreview(ids);
+        return rows.stream().map(row -> toItem(row, records.get(row.recordId()), preview)).toList();
+    }
+
+    private Map<Long, Item> findRecords(MapSqlParameterSource ids) {
         Map<Long, Item> records = new HashMap<>();
         jdbc.query("""
             SELECT r.id, r.record_type, r.menu, r.exercise_name, r.image_key, r.uploaded_at,
@@ -153,6 +173,11 @@ public class AdminReportService {
                 Long.toString(rs.getLong("member_id")), memberActive ? rs.getString("nickname") : "탈퇴한 회원",
                 0, 0, null, null, null, List.of(), null));
         });
+        return records;
+    }
+
+    /** 기록별 최근 신고자 몇 명과, 처리된 신고가 있으면 가장 최근 처리 결과. */
+    private ReporterPreview findReporterPreview(MapSqlParameterSource ids) {
         Map<Long, List<Reporter>> reporters = new HashMap<>();
         Map<Long, String> resolutions = new HashMap<>();
         jdbc.query("""
@@ -174,19 +199,20 @@ public class AdminReportService {
                 resolutions.putIfAbsent(recordId, rs.getString("resolution"));
             }
         });
-        return rows.stream().map(row -> {
-            Item base = records.get(row.recordId());
-            String resolution = row.pendingCount() > 0 ? null : resolutions.get(row.recordId());
-            if (base == null) {
-                return new Item(Long.toString(row.recordId()), null, null, null, null, false, null, null,
-                    row.reportCount(), row.pendingCount(), row.firstReportedAt(), row.lastReportedAt(),
-                    row.resolvedAt(), reporters.getOrDefault(row.recordId(), List.of()), resolution);
-            }
-            return new Item(base.recordId(), base.recordType(), base.title(), base.imageUrl(), base.uploadedAt(),
-                base.recordActive(), base.authorId(), base.authorNickname(), row.reportCount(), row.pendingCount(),
-                row.firstReportedAt(), row.lastReportedAt(), row.resolvedAt(),
-                reporters.getOrDefault(row.recordId(), List.of()), resolution);
-        }).toList();
+        return new ReporterPreview(reporters, resolutions);
+    }
+
+    private static Item toItem(Row row, Item base, ReporterPreview preview) {
+        String resolution = row.pendingCount() > 0 ? null : preview.resolutions().get(row.recordId());
+        List<Reporter> reporters = preview.reporters().getOrDefault(row.recordId(), List.of());
+        if (base == null) {
+            return new Item(Long.toString(row.recordId()), null, null, null, null, false, null, null,
+                row.reportCount(), row.pendingCount(), row.firstReportedAt(), row.lastReportedAt(),
+                row.resolvedAt(), reporters, resolution);
+        }
+        return new Item(base.recordId(), base.recordType(), base.title(), base.imageUrl(), base.uploadedAt(),
+            base.recordActive(), base.authorId(), base.authorNickname(), row.reportCount(), row.pendingCount(),
+            row.firstReportedAt(), row.lastReportedAt(), row.resolvedAt(), reporters, resolution);
     }
 
     private static LocalDateTime time(ResultSet rs, String column) throws SQLException {
@@ -209,6 +235,8 @@ public class AdminReportService {
     }
 
     private record Cursor(LocalDateTime lastReportedAt, long recordId) { }
+
+    private record ReporterPreview(Map<Long, List<Reporter>> reporters, Map<Long, String> resolutions) { }
 
     private record Row(long recordId, long reportCount, long pendingCount, LocalDateTime firstReportedAt,
         LocalDateTime lastReportedAt, LocalDateTime resolvedAt) { }

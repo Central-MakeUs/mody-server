@@ -3,6 +3,7 @@ package cmc.mody.admin.application;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import cmc.mody.admin.application.dto.AdminMemberSearch;
 import cmc.mody.auth.domain.RefreshToken;
 import cmc.mody.challenge.domain.StepRecord;
 import cmc.mody.challenge.domain.StepSource;
@@ -60,19 +61,19 @@ class AdminMemberServiceTest {
 
     @Test
     void listFiltersByStateLoginTypeAndKeywordWithLikeEscaping() {
-        assertThat(members.list(null, "ALL", null, null, 30).items()).hasSize(3);
-        assertThat(members.list(null, "WITHDRAWN", null, null, 30).items())
+        assertThat(members.list(new AdminMemberSearch(null, "ALL", null), null, 30).items()).hasSize(3);
+        assertThat(members.list(new AdminMemberSearch(null, "WITHDRAWN", null), null, 30).items())
             .extracting(AdminMemberService.Item::id).containsExactly("12");
-        assertThat(members.list(null, "ACTIVE", "KAKAO", null, 30).items())
+        assertThat(members.list(new AdminMemberSearch(null, "ACTIVE", "KAKAO"), null, 30).items())
             .extracting(AdminMemberService.Item::id).containsExactly("10");
-        assertThat(members.list("_100%", null, null, null, 30).items())
+        assertThat(members.list(new AdminMemberSearch("_100%", null, null), null, 30).items())
             .extracting(AdminMemberService.Item::id).containsExactly("11");
-        assertThat(members.list("%", null, null, null, 30).items())
+        assertThat(members.list(new AdminMemberSearch("%", null, null), null, 30).items())
             .extracting(AdminMemberService.Item::id).containsExactly("11");
-        assertThat(members.list("10", null, null, null, 30).items())
+        assertThat(members.list(new AdminMemberSearch("10", null, null), null, 30).items())
             .extracting(AdminMemberService.Item::id).contains("10");
 
-        var minji = members.list("민지", null, null, null, 30).items().getFirst();
+        var minji = members.list(new AdminMemberSearch("민지", null, null), null, 30).items().getFirst();
         assertThat(minji.loginTypes()).containsExactly("KAKAO");
         assertThat(minji.groupCount()).isEqualTo(1);
         assertThat(minji.recordCount()).isEqualTo(2);
@@ -81,7 +82,7 @@ class AdminMemberServiceTest {
 
     @Test
     void listCarriesBirthDateAndJoinedGroupNames() {
-        var page = members.list(null, "ALL", null, null, 30);
+        var page = members.list(new AdminMemberSearch(null, "ALL", null), null, 30);
         var profile = page.profiles().get("10");
         assertThat(profile.birthDate()).isEqualTo(LocalDate.of(2000, 1, 1));
         assertThat(profile.groups()).extracting(AdminMemberProfiles.GroupName::name).containsExactly("아침 산책");
@@ -90,10 +91,10 @@ class AdminMemberServiceTest {
 
     @Test
     void listPagesWithKeysetCursorWithoutDuplicates() {
-        var first = members.list(null, null, null, null, 2);
+        var first = members.list(new AdminMemberSearch(null, null, null), null, 2);
         assertThat(first.items()).hasSize(2);
         assertThat(first.hasMore()).isTrue();
-        var second = members.list(null, null, null, first.nextCursor(), 2);
+        var second = members.list(new AdminMemberSearch(null, null, null), first.nextCursor(), 2);
         assertThat(second.items()).hasSize(1);
         assertThat(second.hasMore()).isFalse();
         assertThat(second.items().getFirst().id()).isNotIn(
@@ -123,11 +124,11 @@ class AdminMemberServiceTest {
         assertThat(summary.activeCount()).isEqualTo(2);
         assertThat(summary.withdrawnCount()).isEqualTo(1);
         assertThatThrownBy(() -> members.detail(999L)).isInstanceOf(GeneralException.class);
-        assertThatThrownBy(() -> members.list(null, "BANNED", null, null, 30)).isInstanceOf(GeneralException.class);
-        assertThatThrownBy(() -> members.list(null, null, "NAVER", null, 30)).isInstanceOf(GeneralException.class);
-        assertThatThrownBy(() -> members.list(null, null, null, "not-a-cursor", 30))
+        assertThatThrownBy(() -> members.list(new AdminMemberSearch(null, "BANNED", null), null, 30)).isInstanceOf(GeneralException.class);
+        assertThatThrownBy(() -> members.list(new AdminMemberSearch(null, null, "NAVER"), null, 30)).isInstanceOf(GeneralException.class);
+        assertThatThrownBy(() -> members.list(new AdminMemberSearch(null, null, null), "not-a-cursor", 30))
             .isInstanceOf(GeneralException.class);
-        assertThatThrownBy(() -> members.list(null, null, null, null, 101)).isInstanceOf(GeneralException.class);
+        assertThatThrownBy(() -> members.list(new AdminMemberSearch(null, null, null), null, 101)).isInstanceOf(GeneralException.class);
     }
 
     private ActivityRecord meal(long id, long memberId) {

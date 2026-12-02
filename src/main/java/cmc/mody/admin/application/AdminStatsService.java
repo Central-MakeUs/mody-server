@@ -126,6 +126,22 @@ public class AdminStatsService {
      * 아직 끝나지 않은 주차는 null이다.
      */
     private List<Cohort> cohorts(LocalDate start, LocalDate today, int weeks, Map<Long, Set<LocalDate>> activity) {
+        Map<LocalDate, List<long[]>> members = findMembersByJoinWeek(start);
+        List<Cohort> cohorts = new ArrayList<>();
+        for (int index = 0; index < weeks; index++) {
+            LocalDate week = start.plusWeeks(index);
+            List<long[]> cohort = members.getOrDefault(week, List.of());
+            List<Double> retention = new ArrayList<>();
+            for (int k = 0; k < RETENTION_WEEKS; k++) {
+                retention.add(retentionPercent(cohort, k, today, activity));
+            }
+            cohorts.add(new Cohort(week, cohort.size(), retention));
+        }
+        return cohorts;
+    }
+
+    /** 가입 주(월요일) → [회원 ID, 가입일 epochDay] 목록. */
+    private Map<LocalDate, List<long[]>> findMembersByJoinWeek(LocalDate start) {
         var params = new MapSqlParameterSource("from", start.atStartOfDay());
         Map<LocalDate, List<long[]>> members = new HashMap<>();
         jdbc.query("SELECT id, CAST(created_at AS DATE) AS joined FROM member WHERE created_at >= :from", params,
@@ -135,30 +151,24 @@ public class AdminStatsService {
                 members.computeIfAbsent(week, key -> new ArrayList<>())
                     .add(new long[] {rs.getLong("id"), joined.toEpochDay()});
             });
-        List<Cohort> cohorts = new ArrayList<>();
-        for (int index = 0; index < weeks; index++) {
-            LocalDate week = start.plusWeeks(index);
-            List<long[]> cohort = members.getOrDefault(week, List.of());
-            List<Double> retention = new ArrayList<>();
-            for (int k = 0; k < RETENTION_WEEKS; k++) {
-                int offset = k;
-                long eligible = cohort.stream()
-                    .filter(m -> !LocalDate.ofEpochDay(m[1]).plusDays(7L * offset + 6).isAfter(today)).count();
-                if (cohort.isEmpty() || eligible < cohort.size()) {
-                    retention.add(null);
-                    continue;
-                }
-                long returned = cohort.stream().filter(m -> {
-                    LocalDate from = LocalDate.ofEpochDay(m[1]).plusDays(7L * offset);
-                    LocalDate to = from.plusDays(6);
-                    return activity.getOrDefault(m[0], Set.of()).stream()
-                        .anyMatch(day -> !day.isBefore(from) && !day.isAfter(to));
-                }).count();
-                retention.add(Math.round(returned * 1000.0 / cohort.size()) / 10.0);
-            }
-            cohorts.add(new Cohort(week, cohort.size(), retention));
+        return members;
+    }
+
+    /** 코호트 전원이 offset주차를 다 지났을 때만 비율을 낸다. 아니면 null. */
+    private static Double retentionPercent(List<long[]> cohort, int offset, LocalDate today,
+        Map<Long, Set<LocalDate>> activity) {
+        long eligible = cohort.stream()
+            .filter(m -> !LocalDate.ofEpochDay(m[1]).plusDays(7L * offset + 6).isAfter(today)).count();
+        if (cohort.isEmpty() || eligible < cohort.size()) {
+            return null;
         }
-        return cohorts;
+        long returned = cohort.stream().filter(m -> {
+            LocalDate from = LocalDate.ofEpochDay(m[1]).plusDays(7L * offset);
+            LocalDate to = from.plusDays(6);
+            return activity.getOrDefault(m[0], Set.of()).stream()
+                .anyMatch(day -> !day.isBefore(from) && !day.isAfter(to));
+        }).count();
+        return Math.round(returned * 1000.0 / cohort.size()) / 10.0;
     }
 
     public record Active(long dau, long wau, long mau, double stickinessPercent) { }

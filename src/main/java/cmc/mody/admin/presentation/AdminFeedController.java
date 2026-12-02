@@ -1,6 +1,7 @@
 package cmc.mody.admin.presentation;
 
 import cmc.mody.admin.application.AdminFeedService;
+import cmc.mody.admin.application.dto.AdminFeedFilter;
 import cmc.mody.common.admin.AdminAccessService;
 import cmc.mody.common.api.ApiResponse;
 import java.time.LocalDate;
@@ -31,8 +32,8 @@ public class AdminFeedController {
         @RequestParam(required = false) String keyword, @RequestParam(required = false) String cursor,
         @RequestParam(defaultValue = "24") int size) {
         access.validate(key);
-        return ApiResponse.ok(feed.list(from, to, type, memberId, groupId, groupChallengeId,
-            globalWeeklyChallengeId, keyword, cursor, size));
+        return ApiResponse.ok(feed.list(new AdminFeedFilter(from, to, type, memberId, groupId,
+            groupChallengeId, globalWeeklyChallengeId, keyword), cursor, size));
     }
 
     @GetMapping("/summary")
@@ -44,8 +45,8 @@ public class AdminFeedController {
         @RequestParam(required = false) Long groupId, @RequestParam(required = false) Long groupChallengeId,
         @RequestParam(required = false) Long globalWeeklyChallengeId, @RequestParam(required = false) String keyword) {
         access.validate(key);
-        return ApiResponse.ok(feed.summary(from, to, type, memberId, groupId, groupChallengeId,
-            globalWeeklyChallengeId, keyword));
+        return ApiResponse.ok(feed.summary(new AdminFeedFilter(from, to, type, memberId, groupId,
+            groupChallengeId, globalWeeklyChallengeId, keyword)));
     }
 
     @GetMapping("/{type}/{id}")
