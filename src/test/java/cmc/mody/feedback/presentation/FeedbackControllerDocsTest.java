@@ -16,6 +16,8 @@ import cmc.mody.auth.application.token.TokenProvider;
 import cmc.mody.auth.presentation.support.CurrentMemberArgumentResolver;
 import cmc.mody.common.config.WebConfig;
 import cmc.mody.feedback.application.FeedbackService;
+import cmc.mody.feedback.application.dto.FeedbackCreateCommand;
+import cmc.mody.feedback.application.dto.FeedbackCreateResult;
 import com.epages.restdocs.apispec.ResourceSnippetParameters;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -71,8 +73,8 @@ class FeedbackControllerDocsTest {
     @Test
     void createFeedback() throws Exception {
         given(tokenProvider.getMemberIdByAccessToken("access-token")).willReturn(1L);
-        given(feedbackService.createFeedback(eq(1L), any(FeedbackService.FeedbackCreateCommand.class)))
-            .willReturn(new FeedbackService.FeedbackCreateResult(40L));
+        given(feedbackService.createFeedback(eq(1L), any(FeedbackCreateCommand.class)))
+            .willReturn(new FeedbackCreateResult(40L));
 
         mockMvc.perform(post("/api/v1/mypage/feedbacks")
                 .header("Authorization", "Bearer access-token")
