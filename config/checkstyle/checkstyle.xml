@@ -19,6 +19,13 @@
     </module>
 
     <module name="TreeWalker">
+        <!-- 엔티티 정적 팩터리는 id와 필드를 그대로 받으므로 인자 수 기준에서 뺀다 -->
+        <module name="SuppressionXpathSingleFilter">
+            <property name="checks" value="ParameterNumber"/>
+            <property name="query"
+                value="//CLASS_DEF[./MODIFIERS/ANNOTATION/IDENT[@text='Entity']]//METHOD_DEF[./MODIFIERS/LITERAL_STATIC]/IDENT"/>
+        </module>
+
         <!-- 3장 길이: 30줄을 넘으면 나눈다 -->
         <module name="MethodLength">
             <property name="tokens" value="METHOD_DEF"/>
