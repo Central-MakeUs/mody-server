@@ -119,11 +119,12 @@ public class GlobalWeeklyChallengeService {
             .forEach(Challenge::delete);
     }
 
+    /** 진행 중인 원본과 아직 시작하지 않은 원본을 모두 연결한다. 원본은 등록 시점의 그룹에만 연결되기 때문이다. */
     @Transactional
     public void initializeForNewGroup(Long groupId) {
         LocalDate today = LocalDate.now();
         globalWeeklyChallengeRepository
-            .findByStartsOnLessThanEqualAndEndsOnGreaterThanEqualAndDeletedAtIsNull(today, today)
+            .findByEndsOnGreaterThanEqualAndDeletedAtIsNull(today)
             .stream()
             .filter(GlobalWeeklyChallenge::isActive)
             .filter(globalWeeklyChallenge -> !groupChallengeRepository

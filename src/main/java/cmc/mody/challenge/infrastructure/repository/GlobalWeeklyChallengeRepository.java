@@ -15,6 +15,5 @@ public interface GlobalWeeklyChallengeRepository extends JpaRepository<GlobalWee
 
     List<GlobalWeeklyChallenge> findByDeletedAtIsNullOrderByStartsOnDescIdDesc();
 
-    List<GlobalWeeklyChallenge>
-        findByStartsOnLessThanEqualAndEndsOnGreaterThanEqualAndDeletedAtIsNull(LocalDate startsOn, LocalDate endsOn);
+    List<GlobalWeeklyChallenge> findByEndsOnGreaterThanEqualAndDeletedAtIsNull(LocalDate endsOn);
 }
