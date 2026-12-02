@@ -12,11 +12,11 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import cmc.mody.challenge.application.GlobalWeeklyChallengeService;
-import cmc.mody.challenge.application.GlobalWeeklyChallengeService.GlobalWeeklyChallengeCommand;
-import cmc.mody.challenge.application.GlobalWeeklyChallengeService.GlobalWeeklyChallengeCreateResult;
-import cmc.mody.challenge.application.GlobalWeeklyChallengeService.GlobalWeeklyChallengeListResult;
-import cmc.mody.challenge.application.GlobalWeeklyChallengeService.GlobalWeeklyChallengeResult;
-import cmc.mody.challenge.application.GlobalWeeklyChallengeService.GlobalWeeklyChallengeSyncResult;
+import cmc.mody.challenge.application.dto.GlobalWeeklyChallengeCommand;
+import cmc.mody.challenge.application.dto.GlobalWeeklyChallengeCreateResult;
+import cmc.mody.challenge.application.dto.GlobalWeeklyChallengeListResult;
+import cmc.mody.challenge.application.dto.GlobalWeeklyChallengeResult;
+import cmc.mody.challenge.application.dto.GlobalWeeklyChallengeSyncResult;
 import cmc.mody.common.admin.AdminAccessService;
 import com.epages.restdocs.apispec.ResourceSnippetParameters;
 import java.time.LocalDate;

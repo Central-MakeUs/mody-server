@@ -2,7 +2,7 @@ package cmc.mody.challenge.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import cmc.mody.challenge.application.StepChallengeService.StepRecordUpsertCommand;
+import cmc.mody.challenge.application.dto.StepRecordUpsertCommand;
 import cmc.mody.challenge.domain.GroupChallenge;
 import cmc.mody.challenge.domain.GroupChallengeStatus;
 import cmc.mody.challenge.infrastructure.repository.GroupChallengeRepository;

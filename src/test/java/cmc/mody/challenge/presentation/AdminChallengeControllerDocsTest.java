@@ -9,8 +9,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import cmc.mody.challenge.application.AdminChallengeService;
-import cmc.mody.challenge.application.AdminChallengeService.WeeklyChallengeCreateCommand;
-import cmc.mody.challenge.application.AdminChallengeService.WeeklyChallengeCreateResult;
+import cmc.mody.challenge.application.dto.AdminWeeklyChallengeCreateCommand;
+import cmc.mody.challenge.application.dto.AdminWeeklyChallengeCreateResult;
 import cmc.mody.common.admin.AdminAccessService;
 import com.epages.restdocs.apispec.ResourceSnippetParameters;
 import java.time.LocalDate;
@@ -41,8 +41,8 @@ class AdminChallengeControllerDocsTest {
         LocalDate endsOn = LocalDate.of(2026, 8, 9);
         given(adminChallengeService.createWeeklyChallenge(
             1L,
-            new WeeklyChallengeCreateCommand("엘리베이터 안 타고 올라가기", "계단으로 이동한 사진을 인증해주세요.", startsOn, endsOn)
-        )).willReturn(new WeeklyChallengeCreateResult(
+            new AdminWeeklyChallengeCreateCommand("엘리베이터 안 타고 올라가기", "계단으로 이동한 사진을 인증해주세요.", startsOn, endsOn)
+        )).willReturn(new AdminWeeklyChallengeCreateResult(
             10L,
             20L,
             "엘리베이터 안 타고 올라가기",

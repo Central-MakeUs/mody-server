@@ -9,8 +9,10 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
 import static org.mockito.Mockito.times;
 
-import cmc.mody.challenge.application.GlobalWeeklyChallengeService.GlobalWeeklyChallengeCommand;
-import cmc.mody.challenge.application.GlobalWeeklyChallengeService.GlobalWeeklyChallengeCreateResult;
+import cmc.mody.challenge.application.dto.GlobalWeeklyChallengeCommand;
+import cmc.mody.challenge.application.dto.GlobalWeeklyChallengeCreateResult;
+import cmc.mody.challenge.application.dto.GlobalWeeklyChallengeResult;
+import cmc.mody.challenge.application.dto.GlobalWeeklyChallengeSyncResult;
 import cmc.mody.challenge.domain.Challenge;
 import cmc.mody.challenge.domain.ChallengeType;
 import cmc.mody.challenge.domain.GlobalWeeklyChallenge;
@@ -154,9 +156,9 @@ class GlobalWeeklyChallengeServiceTest {
         given(challengeRepository.save(any(Challenge.class))).willAnswer(invocation -> invocation.getArgument(0));
         given(idGenerator.nextId()).willReturn(300L, 400L);
 
-        GlobalWeeklyChallengeService.GlobalWeeklyChallengeSyncResult result = service.syncGroups(100L);
+        GlobalWeeklyChallengeSyncResult result = service.syncGroups(100L);
 
-        assertThat(result).isEqualTo(new GlobalWeeklyChallengeService.GlobalWeeklyChallengeSyncResult(100L, 1));
+        assertThat(result).isEqualTo(new GlobalWeeklyChallengeSyncResult(100L, 1));
         then(groupChallengeRepository).should().saveAll(argThat(instances ->
             StreamSupport.stream(instances.spliterator(), false).count() == 1
         ));
@@ -232,7 +234,7 @@ class GlobalWeeklyChallengeServiceTest {
             .willReturn(List.of(firstDefinition, secondDefinition));
         given(groupChallengeRepository.countByGlobalWeeklyChallengeIdAndDeletedAtIsNull(100L)).willReturn(2L);
 
-        GlobalWeeklyChallengeService.GlobalWeeklyChallengeResult result = service.update(
+        GlobalWeeklyChallengeResult result = service.update(
             100L,
             new GlobalWeeklyChallengeCommand("새 제목", "새 설명", startsOn, endsOn)
         );
