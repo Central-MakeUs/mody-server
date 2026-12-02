@@ -1,21 +1,19 @@
 package cmc.mody.challenge.application;
 
-import cmc.mody.common.image.ImageVariantLookup;
-import cmc.mody.common.image.ImageVariantProperties;
-import cmc.mody.common.image.PhotoUrlResolver;
-import org.springframework.context.ApplicationEventPublisher;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
 
-import cmc.mody.challenge.application.WeeklyChallengeService.WeeklyChallengeProofCreateCommand;
-import cmc.mody.challenge.application.WeeklyChallengeService.WeeklyChallengeProofCreateResult;
-import cmc.mody.challenge.application.WeeklyChallengeService.WeeklyChallengeProofListResult;
-import cmc.mody.challenge.application.WeeklyChallengeService.WeeklyChallengeListResult;
-import cmc.mody.challenge.application.WeeklyChallengeService.ImageCropRegionCommand;
-import cmc.mody.challenge.application.WeeklyChallengeService.ImageCropRegionResult;
+import cmc.mody.challenge.application.dto.ImageCropRegionCommand;
+import cmc.mody.challenge.application.dto.ImageCropRegionResult;
+import cmc.mody.challenge.application.dto.WeeklyChallengeDetailResult;
+import cmc.mody.challenge.application.dto.WeeklyChallengeListResult;
+import cmc.mody.challenge.application.dto.WeeklyChallengeProofCreateCommand;
+import cmc.mody.challenge.application.dto.WeeklyChallengeProofCreateResult;
+import cmc.mody.challenge.application.dto.WeeklyChallengeProofListResult;
+import cmc.mody.challenge.application.dto.WeeklyChallengeShareResult;
 import cmc.mody.challenge.domain.Challenge;
 import cmc.mody.challenge.domain.ChallengeProof;
 import cmc.mody.challenge.domain.ChallengeType;
@@ -24,13 +22,16 @@ import cmc.mody.challenge.domain.GroupChallenge;
 import cmc.mody.challenge.domain.GroupChallengeStatus;
 import cmc.mody.challenge.infrastructure.repository.ChallengeProofRepository;
 import cmc.mody.challenge.infrastructure.repository.ChallengeRepository;
-import cmc.mody.challenge.infrastructure.repository.GroupChallengeRepository;
 import cmc.mody.challenge.infrastructure.repository.GlobalWeeklyChallengeRepository;
+import cmc.mody.challenge.infrastructure.repository.GroupChallengeRepository;
 import cmc.mody.common.api.exception.GeneralException;
 import cmc.mody.common.api.status.ErrorStatus;
 import cmc.mody.common.id.IdGenerator;
-import cmc.mody.common.upload.ImageUrlResolver;
+import cmc.mody.common.image.ImageVariantLookup;
+import cmc.mody.common.image.ImageVariantProperties;
+import cmc.mody.common.image.PhotoUrlResolver;
 import cmc.mody.common.upload.ImageObjectStorage;
+import cmc.mody.common.upload.ImageUrlResolver;
 import cmc.mody.common.upload.UploadProperties;
 import cmc.mody.grouping.domain.GroupMember;
 import cmc.mody.grouping.domain.GroupMemberStatus;
@@ -52,6 +53,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 
 @ExtendWith(MockitoExtension.class)
 class WeeklyChallengeServiceTest {
@@ -166,7 +168,7 @@ class WeeklyChallengeServiceTest {
         given(globalWeeklyChallengeRepository.findByChallengeIdAndDeletedAtIsNull(1L))
             .willReturn(Optional.of(new GlobalWeeklyChallenge(10L, 1L, LocalDate.now().minusDays(3), LocalDate.now().plusDays(4))));
 
-        WeeklyChallengeService.WeeklyChallengeDetailResult result = service.getWeeklyChallengeDetail(1L, 1L);
+        WeeklyChallengeDetailResult result = service.getWeeklyChallengeDetail(1L, 1L);
 
         assertThat(result.challengeId()).isEqualTo(1L);
         assertThat(result.title()).isEqualTo("물 2L 마시기");
@@ -199,7 +201,7 @@ class WeeklyChallengeServiceTest {
                 LocalDate.now().plusDays(4)
             )));
 
-        WeeklyChallengeService.WeeklyChallengeDetailResult result = service.getWeeklyChallengeDetail(1L, 2L);
+        WeeklyChallengeDetailResult result = service.getWeeklyChallengeDetail(1L, 2L);
 
         assertThat(result.challengeId()).isEqualTo(2L);
         assertThat(result.remainingDays()).isEqualTo(4);
@@ -400,10 +402,10 @@ class WeeklyChallengeServiceTest {
         given(imageObjectStorage.toUrl("weekly-challenge-shares/v2/10/100.jpg"))
             .willReturn("https://storage.example.com/weekly-challenge-shares/v2/10/100.jpg");
 
-        WeeklyChallengeService.WeeklyChallengeShareResult result = service.shareWeeklyChallenge(1L, 10L, 100L);
+        WeeklyChallengeShareResult result = service.shareWeeklyChallenge(1L, 10L, 100L);
 
         then(imageObjectStorage).should().write("weekly-challenge-shares/v2/10/100.jpg", new byte[]{3}, "image/jpeg");
-        assertThat(result).isEqualTo(new WeeklyChallengeService.WeeklyChallengeShareResult(
+        assertThat(result).isEqualTo(new WeeklyChallengeShareResult(
             "https://storage.example.com/weekly-challenge-shares/v2/10/100.jpg",
             null,
             1,
@@ -430,7 +432,7 @@ class WeeklyChallengeServiceTest {
         given(imageObjectStorage.toUrl("weekly-challenge-shares/v2/10/100.jpg"))
             .willReturn("https://storage.example.com/weekly-challenge-shares/v2/10/100.jpg");
 
-        WeeklyChallengeService.WeeklyChallengeShareResult result = service.shareWeeklyChallenge(1L, 10L, 100L);
+        WeeklyChallengeShareResult result = service.shareWeeklyChallenge(1L, 10L, 100L);
 
         assertThat(result.rows()).isEqualTo(1);
         assertThat(result.columns()).isEqualTo(1);

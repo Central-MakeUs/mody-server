@@ -1,5 +1,16 @@
 package cmc.mody.challenge.application;
 
+import cmc.mody.challenge.application.dto.StepChallengeChangeCommand;
+import cmc.mody.challenge.application.dto.StepChallengeChangeResult;
+import cmc.mody.challenge.application.dto.StepChallengeOptionListResult;
+import cmc.mody.challenge.application.dto.StepChallengeOptionResult;
+import cmc.mody.challenge.application.dto.StepChallengeStatusResult;
+import cmc.mody.challenge.application.dto.StepRankingListResult;
+import cmc.mody.challenge.application.dto.StepRankingResult;
+import cmc.mody.challenge.application.dto.StepRecordUpsertCommand;
+import cmc.mody.challenge.application.dto.StepRecordUpsertResult;
+import cmc.mody.challenge.application.dto.WalkedRegionListResult;
+import cmc.mody.challenge.application.dto.WalkedRegionResult;
 import cmc.mody.challenge.domain.Challenge;
 import cmc.mody.challenge.domain.ChallengeType;
 import cmc.mody.challenge.domain.GroupChallenge;
@@ -436,74 +447,5 @@ public class StepChallengeService {
             challenge.getId().equals(currentChallengeId),
             completedChallengeIds.contains(challenge.getId())
         );
-    }
-
-    public record StepChallengeStatusResult(
-        Long groupChallengeId,
-        String title,
-        int targetStepCount,
-        int currentStepCount,
-        LocalDateTime stepCountFetchFromAt,
-        GroupChallengeStatus challengeStatus
-    ) {
-    }
-
-    public record WalkedRegionListResult(List<WalkedRegionResult> regions) {
-    }
-
-    public record WalkedRegionResult(String regionName, String regionImageUrl) {
-    }
-
-    public record StepChallengeOptionListResult(List<StepChallengeOptionResult> options) {
-    }
-
-    public record StepChallengeOptionResult(
-        Long challengeId,
-        String title,
-        String departure,
-        String destination,
-        double distanceKm,
-        int targetStepCount,
-        boolean selected,
-        boolean completed
-    ) {
-    }
-
-    public record StepRankingListResult(List<StepRankingResult> rankings) {
-    }
-
-    public record StepRankingResult(
-        int rank,
-        Long memberId,
-        String nickname,
-        String profileImageUrl,
-        int stepCount
-    ) {
-    }
-
-    public record StepChallengeChangeCommand(Long challengeId) {
-    }
-
-    public record StepChallengeChangeResult(
-        Long groupChallengeId,
-        Long challengeId,
-        String title,
-        int targetStepCount,
-        int currentStepCount,
-        LocalDateTime stepCountFetchFromAt
-    ) {
-    }
-
-    public record StepRecordUpsertCommand(LocalDate recordedOn, int stepCount) {
-    }
-
-    public record StepRecordUpsertResult(
-        Long groupChallengeId,
-        LocalDate recordedOn,
-        int stepCount,
-        int currentStepCount,
-        int targetStepCount,
-        boolean completed
-    ) {
     }
 }

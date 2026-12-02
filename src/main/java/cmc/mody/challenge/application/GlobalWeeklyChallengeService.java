@@ -1,5 +1,10 @@
 package cmc.mody.challenge.application;
 
+import cmc.mody.challenge.application.dto.GlobalWeeklyChallengeCommand;
+import cmc.mody.challenge.application.dto.GlobalWeeklyChallengeCreateResult;
+import cmc.mody.challenge.application.dto.GlobalWeeklyChallengeListResult;
+import cmc.mody.challenge.application.dto.GlobalWeeklyChallengeResult;
+import cmc.mody.challenge.application.dto.GlobalWeeklyChallengeSyncResult;
 import cmc.mody.challenge.domain.Challenge;
 import cmc.mody.challenge.domain.ChallengeType;
 import cmc.mody.challenge.domain.GlobalWeeklyChallenge;
@@ -225,71 +230,5 @@ public class GlobalWeeklyChallengeService {
             throw new GeneralException(ErrorStatus.CHALLENGE_VALIDATION_FAILED);
         }
         return idempotencyKey;
-    }
-
-    public record GlobalWeeklyChallengeCommand(
-        String title,
-        String description,
-        LocalDate startsOn,
-        LocalDate endsOn
-    ) {
-    }
-
-    public record GlobalWeeklyChallengeCreateResult(
-        Long globalWeeklyChallengeId,
-        Long challengeId,
-        String title,
-        String description,
-        LocalDate startsOn,
-        LocalDate endsOn,
-        int linkedGroupCount
-    ) {
-        private static GlobalWeeklyChallengeCreateResult from(
-            GlobalWeeklyChallenge globalWeeklyChallenge,
-            Challenge challenge,
-            int linkedGroupCount
-        ) {
-            return new GlobalWeeklyChallengeCreateResult(
-                globalWeeklyChallenge.getId(),
-                challenge.getId(),
-                challenge.getTitle(),
-                challenge.getDescription(),
-                globalWeeklyChallenge.getStartsOn(),
-                globalWeeklyChallenge.getEndsOn(),
-                linkedGroupCount
-            );
-        }
-    }
-
-    public record GlobalWeeklyChallengeListResult(List<GlobalWeeklyChallengeResult> challenges) {
-    }
-
-    public record GlobalWeeklyChallengeSyncResult(Long globalWeeklyChallengeId, int linkedGroupCount) {
-    }
-
-    public record GlobalWeeklyChallengeResult(
-        Long globalWeeklyChallengeId,
-        Long challengeId,
-        String title,
-        String description,
-        LocalDate startsOn,
-        LocalDate endsOn,
-        long linkedGroupCount
-    ) {
-        private static GlobalWeeklyChallengeResult from(
-            GlobalWeeklyChallenge globalWeeklyChallenge,
-            Challenge challenge,
-            long linkedGroupCount
-        ) {
-            return new GlobalWeeklyChallengeResult(
-                globalWeeklyChallenge.getId(),
-                challenge.getId(),
-                challenge.getTitle(),
-                challenge.getDescription(),
-                globalWeeklyChallenge.getStartsOn(),
-                globalWeeklyChallenge.getEndsOn(),
-                linkedGroupCount
-            );
-        }
     }
 }

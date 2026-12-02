@@ -1,6 +1,15 @@
 package cmc.mody.challenge.application;
 
-import cmc.mody.common.image.PhotoUrlResolver;
+import cmc.mody.challenge.application.dto.ImageCropRegionResult;
+import cmc.mody.challenge.application.dto.WeeklyChallengeDetailResult;
+import cmc.mody.challenge.application.dto.WeeklyChallengeListResult;
+import cmc.mody.challenge.application.dto.WeeklyChallengeParticipantResult;
+import cmc.mody.challenge.application.dto.WeeklyChallengeProofCreateCommand;
+import cmc.mody.challenge.application.dto.WeeklyChallengeProofCreateResult;
+import cmc.mody.challenge.application.dto.WeeklyChallengeProofListResult;
+import cmc.mody.challenge.application.dto.WeeklyChallengeProofResult;
+import cmc.mody.challenge.application.dto.WeeklyChallengeShareResult;
+import cmc.mody.challenge.application.dto.WeeklyChallengeSummaryResult;
 import cmc.mody.challenge.domain.Challenge;
 import cmc.mody.challenge.domain.ChallengeProof;
 import cmc.mody.challenge.domain.ChallengeType;
@@ -9,12 +18,13 @@ import cmc.mody.challenge.domain.GroupChallenge;
 import cmc.mody.challenge.domain.GroupChallengeStatus;
 import cmc.mody.challenge.infrastructure.repository.ChallengeProofRepository;
 import cmc.mody.challenge.infrastructure.repository.ChallengeRepository;
-import cmc.mody.challenge.infrastructure.repository.GroupChallengeRepository;
 import cmc.mody.challenge.infrastructure.repository.GlobalWeeklyChallengeRepository;
+import cmc.mody.challenge.infrastructure.repository.GroupChallengeRepository;
 import cmc.mody.common.api.exception.GeneralException;
 import cmc.mody.common.api.status.ErrorStatus;
 import cmc.mody.common.id.IdGenerator;
 import cmc.mody.common.image.ImageVariantRequestedEvent;
+import cmc.mody.common.image.PhotoUrlResolver;
 import cmc.mody.common.upload.ImageObjectStorage;
 import cmc.mody.common.upload.ImageUrlResolver;
 import cmc.mody.grouping.domain.GroupMember;
@@ -25,13 +35,11 @@ import cmc.mody.grouping.infrastructure.repository.ModyGroupRepository;
 import cmc.mody.member.domain.Member;
 import cmc.mody.member.infrastructure.repository.MemberRepository;
 import cmc.mody.notification.application.NotificationRequestService;
-import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -425,91 +433,5 @@ public class WeeklyChallengeService {
 
     private String shareImageKey(Long groupId, Long groupChallengeId) {
         return "weekly-challenge-shares/v2/" + groupId + "/" + groupChallengeId + ".jpg";
-    }
-
-    public record WeeklyChallengeListResult(List<WeeklyChallengeSummaryResult> challenges) {
-    }
-
-    public record WeeklyChallengeSummaryResult(
-        Long groupChallengeId,
-        Long challengeId,
-        String title,
-        String deadlineDayOfWeek,
-        LocalDate startsOn,
-        LocalDate endsOn,
-        int remainingDays,
-        boolean isComplete,
-        int participantCount,
-        String randomParticipantNickname,
-        List<WeeklyChallengeParticipantResult> participants
-    ) {
-    }
-
-    public record WeeklyChallengeParticipantResult(Long memberId, String nickname, String profileImageUrl) {
-    }
-
-    public record WeeklyChallengeDetailResult(Long challengeId, String title, String description, int remainingDays) {
-    }
-
-    public record WeeklyChallengeProofListResult(List<WeeklyChallengeProofResult> proofs) {
-    }
-
-    public record WeeklyChallengeProofResult(
-        Long proofId,
-        String imageUrl,
-        ImageCropRegionResult imageCropRegion,
-        Long memberId,
-        String nickname,
-        String profileImageUrl
-    ) {
-    }
-
-    public record WeeklyChallengeProofCreateCommand(String imageKey, ImageCropRegionCommand imageCropRegion) {
-    }
-
-    public record WeeklyChallengeProofCreateResult(
-        Long proofId,
-        Long groupChallengeId,
-        String imageUrl,
-        ImageCropRegionResult imageCropRegion
-    ) {
-    }
-
-    public record WeeklyChallengeShareResult(
-        String imageUrl,
-        ImageCropRegionResult imageCropRegion,
-        int rows,
-        int columns
-    ) {
-    }
-
-    public record ImageCropRegionCommand(
-        BigDecimal x,
-        BigDecimal y,
-        BigDecimal width,
-        BigDecimal height
-    ) {
-    }
-
-    public record ImageCropRegionResult(
-        BigDecimal x,
-        BigDecimal y,
-        BigDecimal width,
-        BigDecimal height
-    ) {
-        public static ImageCropRegionResult from(ChallengeProof proof) {
-            if (proof.getCropX() == null
-                || proof.getCropY() == null
-                || proof.getCropWidth() == null
-                || proof.getCropHeight() == null) {
-                return null;
-            }
-            return new ImageCropRegionResult(
-                proof.getCropX(),
-                proof.getCropY(),
-                proof.getCropWidth(),
-                proof.getCropHeight()
-            );
-        }
     }
 }

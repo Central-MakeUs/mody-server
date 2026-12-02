@@ -1,7 +1,11 @@
 package cmc.mody.challenge.presentation;
 
 import cmc.mody.challenge.application.AdminChallengeService;
-import cmc.mody.challenge.application.AdminChallengeService.WeeklyChallengeResult;
+import cmc.mody.challenge.application.dto.AdminWeeklyChallengeCreateCommand;
+import cmc.mody.challenge.application.dto.AdminWeeklyChallengeCreateResult;
+import cmc.mody.challenge.application.dto.AdminWeeklyChallengeListResult;
+import cmc.mody.challenge.application.dto.AdminWeeklyChallengeResult;
+import cmc.mody.challenge.application.dto.AdminWeeklyChallengeUpdateCommand;
 import cmc.mody.challenge.domain.GroupChallengeStatus;
 import cmc.mody.common.admin.AdminAccessService;
 import cmc.mody.common.api.ApiResponse;
@@ -42,7 +46,7 @@ public class AdminChallengeController {
         @Valid @RequestBody WeeklyChallengeCreateRequest request
     ) {
         adminAccessService.validate(adminApiKey);
-        AdminChallengeService.WeeklyChallengeCreateResult result = adminChallengeService.createWeeklyChallenge(
+        AdminWeeklyChallengeCreateResult result = adminChallengeService.createWeeklyChallenge(
             groupId,
             request.toCommand()
         );
@@ -101,8 +105,8 @@ public class AdminChallengeController {
             return startsOn == null || endsOn == null || !endsOn.isBefore(startsOn);
         }
 
-        public AdminChallengeService.WeeklyChallengeCreateCommand toCommand() {
-            return new AdminChallengeService.WeeklyChallengeCreateCommand(title, description, startsOn, endsOn);
+        public AdminWeeklyChallengeCreateCommand toCommand() {
+            return new AdminWeeklyChallengeCreateCommand(title, description, startsOn, endsOn);
         }
     }
 
@@ -114,7 +118,7 @@ public class AdminChallengeController {
         LocalDate startsOn,
         LocalDate endsOn
     ) {
-        public static WeeklyChallengeCreateResponse from(AdminChallengeService.WeeklyChallengeCreateResult result) {
+        public static WeeklyChallengeCreateResponse from(AdminWeeklyChallengeCreateResult result) {
             return new WeeklyChallengeCreateResponse(
                 result.groupChallengeId(),
                 result.challengeId(),
@@ -143,13 +147,13 @@ public class AdminChallengeController {
             return startsOn == null || endsOn == null || !endsOn.isBefore(startsOn);
         }
 
-        private AdminChallengeService.WeeklyChallengeUpdateCommand toCommand() {
-            return new AdminChallengeService.WeeklyChallengeUpdateCommand(title, description, startsOn, endsOn);
+        private AdminWeeklyChallengeUpdateCommand toCommand() {
+            return new AdminWeeklyChallengeUpdateCommand(title, description, startsOn, endsOn);
         }
     }
 
     public record WeeklyChallengeListResponse(List<WeeklyChallengeResponse> challenges) {
-        private static WeeklyChallengeListResponse from(AdminChallengeService.WeeklyChallengeListResult result) {
+        private static WeeklyChallengeListResponse from(AdminWeeklyChallengeListResult result) {
             return new WeeklyChallengeListResponse(result.challenges().stream().map(WeeklyChallengeResponse::from).toList());
         }
     }
@@ -163,7 +167,7 @@ public class AdminChallengeController {
         LocalDate endsOn,
         GroupChallengeStatus status
     ) {
-        private static WeeklyChallengeResponse from(WeeklyChallengeResult result) {
+        private static WeeklyChallengeResponse from(AdminWeeklyChallengeResult result) {
             return new WeeklyChallengeResponse(
                 result.groupChallengeId(),
                 result.challengeId(),

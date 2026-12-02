@@ -1,5 +1,10 @@
 package cmc.mody.challenge.application;
 
+import cmc.mody.challenge.application.dto.ChallengeSummaryResult;
+import cmc.mody.challenge.application.dto.NudgeButtonStatus;
+import cmc.mody.challenge.application.dto.NudgeResult;
+import cmc.mody.challenge.application.dto.NudgeTargetListResult;
+import cmc.mody.challenge.application.dto.NudgeTargetResult;
 import cmc.mody.challenge.domain.GroupChallengeStatus;
 import cmc.mody.challenge.infrastructure.repository.GroupChallengeRepository;
 import cmc.mody.common.api.exception.GeneralException;
@@ -284,36 +289,5 @@ public class ChallengeHomeService {
         LocalDate joinedDate = groupMember.getJoinedAt().toLocalDate();
         LocalDate leftDate = groupMember.getLeftAt() == null ? null : groupMember.getLeftAt().toLocalDate();
         return !joinedDate.isAfter(date) && (leftDate == null || leftDate.isAfter(date));
-    }
-
-    public record ChallengeSummaryResult(
-        int daysTogether,
-        int allMemberRecordedDays,
-        boolean hasStartedStreak,
-        int monthlyExerciseMinutes,
-        int monthlyCompletedChallengeCount
-    ) {
-    }
-
-    public record NudgeTargetListResult(List<NudgeTargetResult> members) {
-    }
-
-    public record NudgeTargetResult(
-        Long memberId,
-        String nickname,
-        String profileImageUrl,
-        boolean recordedToday,
-        boolean nudgedToday,
-        NudgeButtonStatus buttonStatus
-    ) {
-    }
-
-    public record NudgeResult(boolean nudgedToday, NudgeButtonStatus buttonStatus) {
-    }
-
-    public enum NudgeButtonStatus {
-        AVAILABLE,
-        NUDGED,
-        RECORDED
     }
 }
