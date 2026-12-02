@@ -719,7 +719,8 @@ class ActivityRecordServiceTest {
                 new ImageVariantLookup(imageVariantRepository, new ImageUrlResolver(new UploadProperties())),
                 new ImageVariantProperties()
             ),
-            eventPublisher
+            eventPublisher,
+            new RecordRemover(recordCommentRepository, activityRecordGroupRepository)
         );
     }
 
