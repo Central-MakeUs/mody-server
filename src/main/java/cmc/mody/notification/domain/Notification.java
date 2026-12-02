@@ -94,19 +94,21 @@ public class Notification extends BaseEntity {
     @Column(name = "read_at")
     private LocalDateTime readAt;
 
+    /** 보낼 시각은 호출한 쪽이 정한다(docs/policy/clean-code.md 1.5). */
     public Notification(
         Long id,
         Long receiverMemberId,
         NotificationType notificationType,
         String title,
-        String content
+        String content,
+        LocalDateTime scheduledAt
     ) {
         super(id);
         this.receiverMemberId = receiverMemberId;
         this.notificationType = notificationType;
         this.title = title;
         this.content = content;
-        this.scheduledAt = LocalDateTime.now();
+        this.scheduledAt = scheduledAt;
     }
 
     public Notification(
@@ -123,12 +125,11 @@ public class Notification extends BaseEntity {
         int maxRetry,
         String dedupeKey
     ) {
-        this(id, receiverMemberId, notificationType, title, content);
+        this(id, receiverMemberId, notificationType, title, content, scheduledAt);
         this.imageKey = imageKey;
         this.referenceType = referenceType;
         this.referenceId = referenceId;
         this.link = link;
-        this.scheduledAt = scheduledAt;
         this.maxRetry = maxRetry;
         this.dedupeKey = dedupeKey;
     }

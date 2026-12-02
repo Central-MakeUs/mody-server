@@ -16,6 +16,8 @@ import cmc.mody.grouping.infrastructure.repository.ModyGroupRepository;
 import cmc.mody.member.domain.Member;
 import cmc.mody.member.infrastructure.repository.MemberRepository;
 import cmc.mody.notification.application.NotificationRequestService;
+import cmc.mody.notification.application.dto.BuddyRecordCreatedNotificationCommand;
+import cmc.mody.notification.application.dto.CommentCreatedNotificationCommand;
 import cmc.mody.notification.domain.NotificationType;
 import cmc.mody.record.application.dto.ActivityCalendarResult;
 import cmc.mody.record.application.dto.CommentCreateCommand;
@@ -405,11 +407,13 @@ public class ActivityRecordService {
     private void notifyBuddies(ActivityRecord record, List<GroupMember> joinedGroups, Member writer) {
         NotificationType notificationType = buddyRecordNotificationType(record.getRecordType());
         joinedGroups.forEach(joinedGroup -> notificationRequestService.requestBuddyRecordCreated(
-            notificationType,
-            joinedGroup.getGroupId(),
-            record.getId(),
-            record.getMemberId(),
-            joinedGroup.displayName(writer)
+            new BuddyRecordCreatedNotificationCommand(
+                notificationType,
+                joinedGroup.getGroupId(),
+                record.getId(),
+                record.getMemberId(),
+                joinedGroup.displayName(writer)
+            )
         ));
     }
 
@@ -447,9 +451,9 @@ public class ActivityRecordService {
         RecordComment comment = recordCommentRepository.save(
             RecordComment.write(idGenerator.nextId(), recordId, groupId, memberId, command.content())
         );
-        notificationRequestService.requestCommentCreated(
+        notificationRequestService.requestCommentCreated(new CommentCreatedNotificationCommand(
             recordId, groupId, comment.getId(), memberId, commenterNickname(groupMembers, memberId, member)
-        );
+        ));
 
         log.info("comment created commentId={} recordId={} groupId={} length={} emojiId={}",
             comment.getId(), recordId, groupId, comment.getContent().length(), comment.getEmojiId());

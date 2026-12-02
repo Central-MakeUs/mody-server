@@ -1,5 +1,6 @@
 package cmc.mody.onboarding.application;
 
+import cmc.mody.notification.application.dto.NotificationFlagsCommand;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -151,7 +152,7 @@ class OnboardingServiceTest {
         given(memberRepository.findById(1L)).willReturn(Optional.of(Member.oauthMember(1L, "temp", null)));
         given(notificationPreferenceService.saveInitialReminderFlags(
             eq(1L),
-            any(NotificationPreferenceService.ReminderFlagCommand.class)
+            any(NotificationFlagsCommand.class)
         ))
             .willReturn(new NotificationSetting(20L, 1L));
 
@@ -166,7 +167,7 @@ class OnboardingServiceTest {
 
         assertThat(result).isEqualTo(new NotificationSetupResult(20L, true));
         then(notificationPreferenceService).should()
-            .saveInitialReminderFlags(eq(1L), any(NotificationPreferenceService.ReminderFlagCommand.class));
+            .saveInitialReminderFlags(eq(1L), any(NotificationFlagsCommand.class));
     }
 
     @Test

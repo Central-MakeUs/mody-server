@@ -1,6 +1,7 @@
 package cmc.mody.mypage.application.dto;
 
-import cmc.mody.notification.application.NotificationPreferenceService;
+import cmc.mody.notification.application.dto.ExerciseReminderUpdateResult;
+import cmc.mody.notification.application.dto.NotificationPreferenceResult;
 import java.util.List;
 
 public record ScheduleUpdateResult(
@@ -8,8 +9,8 @@ public record ScheduleUpdateResult(
     List<ExerciseScheduleResult> exerciseSchedules
 ) {
     public static ScheduleUpdateResult from(
-        NotificationPreferenceService.NotificationPreferenceResult mealResult,
-        NotificationPreferenceService.ExerciseScheduleUpdateResult exerciseResult
+        NotificationPreferenceResult mealResult,
+        ExerciseReminderUpdateResult exerciseResult
     ) {
         return new ScheduleUpdateResult(
             mealResult.mealSchedules().stream()

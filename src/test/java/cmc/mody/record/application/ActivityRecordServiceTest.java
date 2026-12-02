@@ -1,5 +1,7 @@
 package cmc.mody.record.application;
 
+import cmc.mody.notification.application.dto.BuddyRecordCreatedNotificationCommand;
+import cmc.mody.notification.application.dto.CommentCreatedNotificationCommand;
 import cmc.mody.record.application.dto.ActivityCalendarResult;
 import cmc.mody.record.application.dto.ActivityDayResult;
 import cmc.mody.record.application.dto.CommentCreateCommand;
@@ -422,9 +424,11 @@ class ActivityRecordServiceTest {
             .extracting(ActivityRecordGroup::getGroupId)
             .containsExactly(10L, 11L);
         then(notificationRequestService).should()
-            .requestBuddyRecordCreated(NotificationType.BUDDY_MEAL_RECORDED, 10L, 100L, 1L, "민석");
+            .requestBuddyRecordCreated(
+                new BuddyRecordCreatedNotificationCommand(NotificationType.BUDDY_MEAL_RECORDED, 10L, 100L, 1L, "민석"));
         then(notificationRequestService).should()
-            .requestBuddyRecordCreated(NotificationType.BUDDY_MEAL_RECORDED, 11L, 100L, 1L, "민석");
+            .requestBuddyRecordCreated(
+                new BuddyRecordCreatedNotificationCommand(NotificationType.BUDDY_MEAL_RECORDED, 11L, 100L, 1L, "민석"));
     }
 
     @Test
@@ -532,7 +536,8 @@ class ActivityRecordServiceTest {
         assertThat(savedComment.getMemberId()).isEqualTo(1L);
         assertThat(savedComment.getContent()).isEqualTo("좋다");
         assertThat(savedComment.getEmojiId()).isNull();
-        then(notificationRequestService).should().requestCommentCreated(100L, 10L, 200L, 1L, "민석");
+        then(notificationRequestService).should().requestCommentCreated(
+            new CommentCreatedNotificationCommand(100L, 10L, 200L, 1L, "민석"));
     }
 
     @Test

@@ -21,6 +21,7 @@ import cmc.mody.notification.infrastructure.fcm.FcmProperties;
 import cmc.mody.notification.infrastructure.repository.NotificationRepository;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -96,7 +97,8 @@ public class DevToolService {
             0L,
             NotificationType.DEV_TEST,
             command.title(),
-            command.body()
+            command.body(),
+            LocalDateTime.now()
         );
         PushNotificationResult result = pushNotificationClient.send(notification, List.of(command.fcmToken()));
         return new TestPushResult(
@@ -153,7 +155,8 @@ public class DevToolService {
             memberId,
             NotificationType.DEV_TEST,
             command.title(),
-            command.body()
+            command.body(),
+            LocalDateTime.now()
         ));
         return new InboxNotificationResult(notification.getId());
     }

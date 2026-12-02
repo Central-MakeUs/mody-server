@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
 
+import cmc.mody.notification.application.dto.BuddyNudgeNotificationCommand;
 import cmc.mody.challenge.application.dto.ChallengeSummaryResult;
 import cmc.mody.challenge.application.dto.NudgeButtonStatus;
 import cmc.mody.challenge.application.dto.NudgeTargetListResult;
@@ -263,7 +264,8 @@ class ChallengeHomeServiceTest {
         service.nudgeMember(1L, 10L, 2L);
 
         then(notificationRequestService).should()
-            .requestBuddyNudge(10L, 1L, "민석", 2L, LocalDate.now().toString());
+            .requestBuddyNudge(
+                new BuddyNudgeNotificationCommand(10L, 1L, "민석", 2L, LocalDate.now().toString()));
     }
 
     @Test
