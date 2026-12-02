@@ -44,7 +44,9 @@ class NotificationTest {
     void isReceivedBy() {
         assertThat(notification(3).isReceivedBy(1L)).isTrue();
         assertThat(notification(3).isReceivedBy(2L)).isFalse();
-        Notification broadcast = new Notification(2L, null, NotificationType.ADMIN_ANNOUNCEMENT, "공지", "내용");
+        Notification broadcast = new Notification(
+            2L, null, NotificationType.ADMIN_ANNOUNCEMENT, "공지", "내용", LocalDateTime.now()
+        );
         assertThat(broadcast.isReceivedBy(1L)).isFalse();
     }
 

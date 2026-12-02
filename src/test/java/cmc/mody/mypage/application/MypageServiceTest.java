@@ -509,7 +509,9 @@ class MypageServiceTest {
         WeightRecord weightRecord = new WeightRecord(12L, 1L, LocalDate.now(), BigDecimal.valueOf(72.5), BigDecimal.ZERO);
         NotificationSetting notificationSetting = new NotificationSetting(13L, 1L);
         ExerciseSchedule exerciseSchedule = new ExerciseSchedule(14L, 1L, DayOfWeek.MONDAY, LocalTime.of(7, 30));
-        Notification notification = new Notification(15L, 1L, NotificationType.COMMENT, "title", "content");
+        Notification notification = new Notification(
+            15L, 1L, NotificationType.COMMENT, "title", "content", LocalDateTime.now()
+        );
         MemberPushToken pushToken = new MemberPushToken(
             16L,
             1L,

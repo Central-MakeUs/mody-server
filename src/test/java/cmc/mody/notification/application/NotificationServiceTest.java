@@ -16,6 +16,7 @@ import cmc.mody.notification.domain.Notification;
 import cmc.mody.notification.domain.NotificationStatus;
 import cmc.mody.notification.domain.NotificationType;
 import cmc.mody.notification.infrastructure.repository.NotificationRepository;
+import java.time.LocalDateTime;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
@@ -47,21 +48,24 @@ class NotificationServiceTest {
                     1L,
                     NotificationType.COMMENT,
                     "새 댓글",
-                    "친구가 기록에 댓글을 남겼어요."
+                    "친구가 기록에 댓글을 남겼어요.",
+                    LocalDateTime.now()
                 ),
                 new Notification(
                     11L,
                     1L,
                     NotificationType.CHALLENGE,
                     "챌린지",
-                    "이번주 챌린지를 완료했어요."
+                    "이번주 챌린지를 완료했어요.",
+                    LocalDateTime.now()
                 ),
                 new Notification(
                     10L,
                     1L,
                     NotificationType.COMMENT,
                     "새 댓글",
-                    "친구가 기록에 댓글을 남겼어요."
+                    "친구가 기록에 댓글을 남겼어요.",
+                    LocalDateTime.now()
                 )
             ));
 
@@ -119,7 +123,8 @@ class NotificationServiceTest {
                 1L,
                 NotificationType.COMMENT,
                 "새 댓글",
-                "친구가 기록에 댓글을 남겼어요."
+                "친구가 기록에 댓글을 남겼어요.",
+                LocalDateTime.now()
         );
         given(memberRepository.findById(1L)).willReturn(Optional.of(member()));
         given(notificationRepository.findByIdAndDeletedAtIsNull(10L)).willReturn(Optional.of(notification));
@@ -139,7 +144,8 @@ class NotificationServiceTest {
             2L,
             NotificationType.COMMENT,
             "새 댓글",
-            "친구가 기록에 댓글을 남겼어요."
+            "친구가 기록에 댓글을 남겼어요.",
+            LocalDateTime.now()
         );
         given(memberRepository.findById(1L)).willReturn(Optional.of(member()));
         given(notificationRepository.findByIdAndDeletedAtIsNull(10L)).willReturn(Optional.of(notification));
