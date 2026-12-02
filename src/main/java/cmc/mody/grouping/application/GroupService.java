@@ -1,11 +1,21 @@
 package cmc.mody.grouping.application;
 
+import cmc.mody.challenge.application.GlobalWeeklyChallengeService;
+import cmc.mody.challenge.application.StepChallengeService;
 import cmc.mody.common.api.exception.GeneralException;
 import cmc.mody.common.api.status.ErrorStatus;
 import cmc.mody.common.id.IdGenerator;
 import cmc.mody.common.upload.ImageUrlResolver;
-import cmc.mody.challenge.application.GlobalWeeklyChallengeService;
-import cmc.mody.challenge.application.StepChallengeService;
+import cmc.mody.grouping.application.dto.GroupCodeResult;
+import cmc.mody.grouping.application.dto.GroupCreateCommand;
+import cmc.mody.grouping.application.dto.GroupCreateResult;
+import cmc.mody.grouping.application.dto.GroupJoinCommand;
+import cmc.mody.grouping.application.dto.GroupJoinResult;
+import cmc.mody.grouping.application.dto.GroupListResult;
+import cmc.mody.grouping.application.dto.GroupMemberListResult;
+import cmc.mody.grouping.application.dto.GroupMemberResult;
+import cmc.mody.grouping.application.dto.GroupSummaryResult;
+import cmc.mody.grouping.domain.GroupJoinPolicy;
 import cmc.mody.grouping.domain.GroupMember;
 import cmc.mody.grouping.domain.GroupMemberStatus;
 import cmc.mody.grouping.domain.ModyGroup;
@@ -14,10 +24,9 @@ import cmc.mody.grouping.infrastructure.repository.ModyGroupRepository;
 import cmc.mody.member.domain.Member;
 import cmc.mody.member.infrastructure.repository.MemberRepository;
 import cmc.mody.notification.application.NotificationRequestService;
-import cmc.mody.record.domain.RecordViewHistory;
-import cmc.mody.record.domain.ActivityRecord;
 import cmc.mody.record.domain.ActivityRecordGroup;
 import cmc.mody.record.domain.RecordComment;
+import cmc.mody.record.domain.RecordViewHistory;
 import cmc.mody.record.infrastructure.repository.ActivityRecordGroupRepository;
 import cmc.mody.record.infrastructure.repository.ActivityRecordRepository;
 import cmc.mody.record.infrastructure.repository.RecordCommentRepository;
@@ -34,8 +43,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class GroupService {
-    private static final int MAX_GROUP_COUNT = 4;
-    private static final int MAX_GROUP_MEMBER_COUNT = 8;
     private static final int GROUP_CODE_LENGTH = 8;
     private static final int MAX_GROUP_CODE_GENERATION_ATTEMPTS = 20;
     private static final char[] GROUP_CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789".toCharArray();
@@ -63,51 +70,32 @@ public class GroupService {
     @Transactional
     public GroupCreateResult createGroup(Long memberId, GroupCreateCommand command) {
         Member member = getMember(memberId);
-        validateJoinable(memberId);
+        validateJoinableGroupCount(memberId);
 
-        ModyGroup group = modyGroupRepository.save(new ModyGroup(
-            idGenerator.nextId(),
-            generateUniqueCode(),
-            command.name()
-        ));
-        groupMemberRepository.save(newGroupMember(member, group.getId()));
-        stepChallengeService.initializeDefaultStepChallenge(group.getId());
-        globalWeeklyChallengeService.initializeForNewGroup(group.getId());
-        member.completeGroupOnboarding();
+        ModyGroup group = modyGroupRepository.save(
+            new ModyGroup(idGenerator.nextId(), generateUniqueCode(), command.name())
+        );
+        addMember(group, member);
+        initializeChallenges(group);
 
         log.info("group created groupId={}", group.getId());
-        return new GroupCreateResult(group.getId(), group.getCode(), group.getName());
+        return GroupCreateResult.from(group);
     }
 
     @Transactional
     public GroupJoinResult joinGroup(Long memberId, GroupJoinCommand command) {
         Member member = getMember(memberId);
-        ModyGroup group = modyGroupRepository.findByCodeAndDeletedAtIsNull(command.code())
-            .orElseThrow(() -> new GeneralException(ErrorStatus.GROUP_NOT_FOUND));
-        if (groupMemberRepository.existsByMemberIdAndGroupIdAndGroupMemberStatusAndDeletedAtIsNull(
-            memberId,
-            group.getId(),
-            GroupMemberStatus.JOINED
-        )) {
-            throw new GeneralException(ErrorStatus.GROUP_ALREADY_JOINED);
-        }
-        validateJoinable(memberId);
-        validateGroupCapacity(group.getId());
+        ModyGroup group = getGroupByCode(command.code());
+        validateNotJoined(memberId, group);
+        validateJoinableGroupCount(memberId);
+        GroupJoinPolicy.validateGroupCapacity(countJoinedMembers(group));
 
-        groupMemberRepository.save(newGroupMember(member, group.getId()));
-        member.completeGroupOnboarding();
-        int memberCount = (int) groupMemberRepository.countByGroupIdAndGroupMemberStatusAndDeletedAtIsNull(
-            group.getId(),
-            GroupMemberStatus.JOINED
-        );
-        notificationRequestService.requestGroupMemberJoined(
-            group.getId(),
-            group.getName(),
-            member.getId(),
-            member.getNickname()
-        );
+        addMember(group, member);
+        int memberCount = countJoinedMembers(group);
+        notifyMemberJoined(group, member);
+
         log.info("group joined groupId={} memberCount={}", group.getId(), memberCount);
-        return new GroupJoinResult(group.getId(), group.getCode(), group.getName(), memberCount);
+        return GroupJoinResult.of(group, memberCount);
     }
 
     @Transactional(readOnly = true)
@@ -123,25 +111,18 @@ public class GroupService {
 
     @Transactional(readOnly = true)
     public GroupMemberListResult getGroupMembers(Long memberId, Long groupId) {
-        validateJoinedMember(memberId, groupId);
+        validateGroupMembership(memberId, groupId);
         List<GroupMemberResult> members = groupMemberRepository
             .findByGroupIdAndGroupMemberStatusAndDeletedAtIsNullOrderByJoinedAtAsc(groupId, GroupMemberStatus.JOINED)
             .stream()
-            .map(groupMember -> new GroupMemberResult(
-                groupMember.getMemberId(),
-                groupMember.getDisplayNickname(),
-                imageUrlResolver.resolve(groupMember.getDisplayProfileImageKey()),
-                countUnreadRecords(memberId, groupId, groupMember.getMemberId())
-            ))
+            .map(groupMember -> toGroupMemberResult(memberId, groupMember))
             .toList();
         return new GroupMemberListResult(members);
     }
 
     @Transactional
     public void leaveGroup(Long memberId, Long groupId) {
-        GroupMember groupMember = groupMemberRepository
-            .findByMemberIdAndGroupIdAndGroupMemberStatusAndDeletedAtIsNull(memberId, groupId, GroupMemberStatus.JOINED)
-            .orElseThrow(() -> new GeneralException(ErrorStatus.GROUP_MEMBER_NOT_FOUND));
+        GroupMember groupMember = getJoinedGroupMember(memberId, groupId);
         deleteGroupRecordsAndComments(memberId, groupId);
         groupMember.leave(LocalDateTime.now());
         log.info("group left groupId={}", groupId);
@@ -153,101 +134,138 @@ public class GroupService {
             .orElseThrow(() -> new GeneralException(ErrorStatus.MEMBER_NOT_FOUND));
     }
 
-    private void validateJoinable(Long memberId) {
+    private ModyGroup getGroupByCode(String code) {
+        return modyGroupRepository.findByCodeAndDeletedAtIsNull(code)
+            .orElseThrow(() -> new GeneralException(ErrorStatus.GROUP_NOT_FOUND));
+    }
+
+    private ModyGroup getActiveGroup(Long groupId) {
+        return modyGroupRepository.findById(groupId)
+            .filter(ModyGroup::isActive)
+            .orElseThrow(() -> new GeneralException(ErrorStatus.GROUP_NOT_FOUND));
+    }
+
+    private GroupMember getJoinedGroupMember(Long memberId, Long groupId) {
+        return groupMemberRepository
+            .findByMemberIdAndGroupIdAndGroupMemberStatusAndDeletedAtIsNull(memberId, groupId, GroupMemberStatus.JOINED)
+            .orElseThrow(() -> new GeneralException(ErrorStatus.GROUP_MEMBER_NOT_FOUND));
+    }
+
+    private void validateNotJoined(Long memberId, ModyGroup group) {
+        if (isJoined(memberId, group.getId())) {
+            throw new GeneralException(ErrorStatus.GROUP_ALREADY_JOINED);
+        }
+    }
+
+    private void validateJoinableGroupCount(Long memberId) {
         long joinedGroupCount = groupMemberRepository.countByMemberIdAndGroupMemberStatusAndDeletedAtIsNull(
             memberId,
             GroupMemberStatus.JOINED
         );
-        if (joinedGroupCount >= MAX_GROUP_COUNT) {
-            throw new GeneralException(ErrorStatus.GROUP_LIMIT_EXCEEDED);
-        }
+        GroupJoinPolicy.validateJoinableGroupCount(joinedGroupCount);
     }
 
-    private void validateGroupCapacity(Long groupId) {
-        long memberCount = groupMemberRepository.countByGroupIdAndGroupMemberStatusAndDeletedAtIsNull(
-            groupId,
-            GroupMemberStatus.JOINED
-        );
-        if (memberCount >= MAX_GROUP_MEMBER_COUNT) {
-            throw new GeneralException(ErrorStatus.GROUP_CAPACITY_EXCEEDED);
-        }
-    }
-
-    private void validateJoinedMember(Long memberId, Long groupId) {
-        boolean groupExists = modyGroupRepository.findById(groupId)
-            .filter(ModyGroup::isActive)
-            .isPresent();
-        if (!groupExists) {
-            throw new GeneralException(ErrorStatus.GROUP_NOT_FOUND);
-        }
-        boolean joined = groupMemberRepository.existsByMemberIdAndGroupIdAndGroupMemberStatusAndDeletedAtIsNull(
-            memberId,
-            groupId,
-            GroupMemberStatus.JOINED
-        );
-        if (!joined) {
+    private void validateGroupMembership(Long memberId, Long groupId) {
+        getActiveGroup(groupId);
+        if (!isJoined(memberId, groupId)) {
             throw new GeneralException(ErrorStatus.GROUP_MEMBER_NOT_FOUND);
         }
     }
 
-    private GroupSummaryResult toGroupSummary(GroupMember groupMember) {
-        ModyGroup group = modyGroupRepository.findById(groupMember.getGroupId())
-            .filter(ModyGroup::isActive)
-            .orElseThrow(() -> new GeneralException(ErrorStatus.GROUP_NOT_FOUND));
-        int memberCount = (int) groupMemberRepository.countByGroupIdAndGroupMemberStatusAndDeletedAtIsNull(
+    private boolean isJoined(Long memberId, Long groupId) {
+        return groupMemberRepository.existsByMemberIdAndGroupIdAndGroupMemberStatusAndDeletedAtIsNull(
+            memberId,
+            groupId,
+            GroupMemberStatus.JOINED
+        );
+    }
+
+    private int countJoinedMembers(ModyGroup group) {
+        return (int) groupMemberRepository.countByGroupIdAndGroupMemberStatusAndDeletedAtIsNull(
             group.getId(),
             GroupMemberStatus.JOINED
         );
-        return new GroupSummaryResult(group.getId(), group.getName(), group.getCode(), memberCount);
     }
 
-    private GroupMember newGroupMember(Member member, Long groupId) {
-        return new GroupMember(
-            idGenerator.nextId(),
+    private void addMember(ModyGroup group, Member member) {
+        groupMemberRepository.save(GroupMember.join(idGenerator.nextId(), member, group.getId(), LocalDateTime.now()));
+        member.completeGroupOnboarding();
+    }
+
+    private void notifyMemberJoined(ModyGroup group, Member member) {
+        notificationRequestService.requestGroupMemberJoined(
+            group.getId(),
+            group.getName(),
             member.getId(),
-            groupId,
-            member.getNickname(),
-            member.getProfileImageKey(),
-            LocalDateTime.now()
+            member.getNickname()
         );
     }
 
-    private int countUnreadRecords(Long viewerMemberId, Long groupId, Long writerMemberId) {
-        if (viewerMemberId.equals(writerMemberId)) {
+    private void initializeChallenges(ModyGroup group) {
+        stepChallengeService.initializeDefaultStepChallenge(group.getId());
+        globalWeeklyChallengeService.initializeForNewGroup(group.getId());
+    }
+
+    private GroupSummaryResult toGroupSummary(GroupMember groupMember) {
+        ModyGroup group = getActiveGroup(groupMember.getGroupId());
+        return new GroupSummaryResult(group.getId(), group.getName(), group.getCode(), countJoinedMembers(group));
+    }
+
+    private GroupMemberResult toGroupMemberResult(Long viewerMemberId, GroupMember groupMember) {
+        return new GroupMemberResult(
+            groupMember.getMemberId(),
+            groupMember.getDisplayNickname(),
+            imageUrlResolver.resolve(groupMember.getDisplayProfileImageKey()),
+            countUnreadRecords(viewerMemberId, groupMember)
+        );
+    }
+
+    private int countUnreadRecords(Long viewerMemberId, GroupMember writer) {
+        if (viewerMemberId.equals(writer.getMemberId())) {
             return 0;
         }
-        LocalDateTime lastViewedAt = recordViewHistoryRepository
-            .findByViewerMemberIdAndGroupIdAndWriterMemberIdAndDeletedAtIsNull(
-                viewerMemberId,
-                groupId,
-                writerMemberId
-            )
-            .map(RecordViewHistory::getLastViewedAt)
-            .orElse(LocalDateTime.MIN);
+        LocalDateTime lastViewedAt = findLastViewedAt(viewerMemberId, writer);
         long unreadCount = activityRecordRepository.countActiveGroupRecordsAfter(
-            groupId,
-            writerMemberId,
+            writer.getGroupId(),
+            writer.getMemberId(),
             lastViewedAt,
             GroupMemberStatus.JOINED
         );
         return Math.toIntExact(unreadCount);
     }
 
+    private LocalDateTime findLastViewedAt(Long viewerMemberId, GroupMember writer) {
+        return recordViewHistoryRepository
+            .findByViewerMemberIdAndGroupIdAndWriterMemberIdAndDeletedAtIsNull(
+                viewerMemberId,
+                writer.getGroupId(),
+                writer.getMemberId()
+            )
+            .map(RecordViewHistory::getLastViewedAt)
+            .orElse(LocalDateTime.MIN);
+    }
+
     private void deleteGroupRecordsAndComments(Long memberId, Long groupId) {
-        List<ActivityRecordGroup> recordGroups =
-            activityRecordGroupRepository.findByMemberIdAndGroupIdAndDeletedAtIsNull(memberId, groupId);
-        List<Long> recordIds = recordGroups.stream()
-            .map(ActivityRecordGroup::getRecordId)
-            .toList();
-        if (!recordIds.isEmpty()) {
-            recordCommentRepository.findByRecordIdInAndGroupIdAndDeletedAtIsNull(recordIds, groupId)
-                .forEach(RecordComment::delete);
-            recordGroups.forEach(ActivityRecordGroup::delete);
-        }
+        deleteSharedRecords(memberId, groupId);
         recordCommentRepository.findActiveCommentsByMemberIdAndGroupId(memberId, groupId)
             .forEach(RecordComment::delete);
         recordViewHistoryRepository.findActiveByMemberIdAndGroupId(memberId, groupId)
             .forEach(RecordViewHistory::delete);
+    }
+
+    /** 이 그룹에 공유한 기록과 그 기록에 달린 이 그룹의 댓글을 지운다. */
+    private void deleteSharedRecords(Long memberId, Long groupId) {
+        List<ActivityRecordGroup> recordGroups =
+            activityRecordGroupRepository.findByMemberIdAndGroupIdAndDeletedAtIsNull(memberId, groupId);
+        if (recordGroups.isEmpty()) {
+            return;
+        }
+        List<Long> recordIds = recordGroups.stream()
+            .map(ActivityRecordGroup::getRecordId)
+            .toList();
+        recordCommentRepository.findByRecordIdInAndGroupIdAndDeletedAtIsNull(recordIds, groupId)
+            .forEach(RecordComment::delete);
+        recordGroups.forEach(ActivityRecordGroup::delete);
     }
 
     private String generateUniqueCode() {
@@ -266,32 +284,5 @@ public class GroupService {
             builder.append(GROUP_CODE_CHARS[secureRandom.nextInt(GROUP_CODE_CHARS.length)]);
         }
         return builder.toString();
-    }
-
-    public record GroupCodeResult(String code) {
-    }
-
-    public record GroupCreateCommand(String name) {
-    }
-
-    public record GroupCreateResult(Long groupId, String code, String name) {
-    }
-
-    public record GroupJoinCommand(String code) {
-    }
-
-    public record GroupJoinResult(Long groupId, String code, String name, int memberCount) {
-    }
-
-    public record GroupListResult(List<GroupSummaryResult> groups) {
-    }
-
-    public record GroupSummaryResult(Long groupId, String name, String code, int memberCount) {
-    }
-
-    public record GroupMemberListResult(List<GroupMemberResult> members) {
-    }
-
-    public record GroupMemberResult(Long memberId, String nickname, String profileImageUrl, int unreadRecordCount) {
     }
 }

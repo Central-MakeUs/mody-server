@@ -1,5 +1,7 @@
 package cmc.mody.report.presentation;
 
+import cmc.mody.report.application.dto.CommentReportResult;
+import cmc.mody.report.application.dto.RecordReportResult;
 import static cmc.mody.docs.ApiDocumentDescriptions.AUTHENTICATED_API;
 import static cmc.mody.docs.ApiDocumentUtils.commonResponseFields;
 import static com.epages.restdocs.apispec.MockMvcRestDocumentationWrapper.document;
@@ -98,7 +100,7 @@ class RecordReportControllerDocsTest {
     void reportRecord() throws Exception {
         given(tokenProvider.getMemberIdByAccessToken("access-token")).willReturn(1L);
         given(recordReportService.reportRecord(1L, 10L, 100L))
-            .willReturn(new RecordReportService.RecordReportResult(300L, 100L));
+            .willReturn(new RecordReportResult(300L, 100L));
 
         mockMvc.perform(post("/api/v1/groups/{groupId}/records/{recordId}/report", 10L, 100L)
                 .header("Authorization", "Bearer access-token"))
@@ -144,7 +146,7 @@ class RecordReportControllerDocsTest {
     void reportComment() throws Exception {
         given(tokenProvider.getMemberIdByAccessToken("access-token")).willReturn(1L);
         given(commentReportService.reportComment(1L, 10L, 100L, 200L))
-            .willReturn(new CommentReportService.CommentReportResult(300L, 200L));
+            .willReturn(new CommentReportResult(300L, 200L));
 
         mockMvc.perform(post(
                 "/api/v1/groups/{groupId}/records/{recordId}/comments/{commentId}/report", 10L, 100L, 200L)

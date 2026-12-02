@@ -1,5 +1,8 @@
 package cmc.mody.notification.presentation;
 
+import cmc.mody.notification.application.dto.UnreadExistsResult;
+import cmc.mody.notification.application.dto.NotificationListResult;
+import cmc.mody.notification.application.dto.NotificationResult;
 import cmc.mody.auth.presentation.support.CurrentMember;
 import cmc.mody.common.api.ApiResponse;
 import cmc.mody.notification.application.NotificationPushTokenService;
@@ -40,7 +43,7 @@ public class NotificationController {
         @RequestParam(defaultValue = "20") int size,
         @RequestParam(defaultValue = "false") boolean allRead
     ) {
-        NotificationService.NotificationListResult result = notificationService.getNotifications(
+        NotificationListResult result = notificationService.getNotifications(
             memberId,
             cursor,
             size,
@@ -53,7 +56,7 @@ public class NotificationController {
     public ApiResponse<UnreadExistsResponse> hasUnreadNotification(
         @Parameter(hidden = true) @CurrentMember Long memberId
     ) {
-        NotificationService.UnreadExistsResult result = notificationService.hasUnreadNotification(memberId);
+        UnreadExistsResult result = notificationService.hasUnreadNotification(memberId);
         return ApiResponse.ok(UnreadExistsResponse.from(result));
     }
 
@@ -110,7 +113,7 @@ public class NotificationController {
     }
 
     public record NotificationListResponse(List<NotificationResponse> notifications, Long nextCursor, boolean hasNext) {
-        public static NotificationListResponse from(NotificationService.NotificationListResult result) {
+        public static NotificationListResponse from(NotificationListResult result) {
             return new NotificationListResponse(result.notifications().stream()
                 .map(NotificationResponse::from)
                 .toList(), result.nextCursor(), result.hasNext());
@@ -118,7 +121,7 @@ public class NotificationController {
     }
 
     public record UnreadExistsResponse(boolean hasUnread) {
-        public static UnreadExistsResponse from(NotificationService.UnreadExistsResult result) {
+        public static UnreadExistsResponse from(UnreadExistsResult result) {
             return new UnreadExistsResponse(result.hasUnread());
         }
     }
@@ -132,7 +135,7 @@ public class NotificationController {
         LocalDateTime createdAt,
         boolean read
     ) {
-        public static NotificationResponse from(NotificationService.NotificationResult result) {
+        public static NotificationResponse from(NotificationResult result) {
             return new NotificationResponse(
                 result.notificationId(),
                 result.type(),

@@ -1,10 +1,17 @@
 package cmc.mody.grouping.presentation;
 
+import cmc.mody.grouping.application.dto.GroupMemberResult;
+import cmc.mody.grouping.application.dto.GroupJoinResult;
+import cmc.mody.grouping.application.dto.GroupSummaryResult;
+import cmc.mody.grouping.application.dto.GroupCreateResult;
+import cmc.mody.grouping.application.dto.GroupMemberListResult;
+import cmc.mody.grouping.application.dto.GroupCodeResult;
+import cmc.mody.grouping.application.dto.GroupListResult;
 import cmc.mody.auth.presentation.support.CurrentMember;
 import cmc.mody.common.api.ApiResponse;
 import cmc.mody.grouping.application.GroupService;
-import cmc.mody.grouping.application.GroupService.GroupCreateCommand;
-import cmc.mody.grouping.application.GroupService.GroupJoinCommand;
+import cmc.mody.grouping.application.dto.GroupCreateCommand;
+import cmc.mody.grouping.application.dto.GroupJoinCommand;
 import io.swagger.v3.oas.annotations.Parameter;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -31,7 +38,7 @@ public class GroupController {
 
     @GetMapping("/code")
     public ApiResponse<GroupCodeResponse> generateGroupCode(@Parameter(hidden = true) @CurrentMember Long memberId) {
-        GroupService.GroupCodeResult result = groupService.generateCode(memberId);
+        GroupCodeResult result = groupService.generateCode(memberId);
         return ApiResponse.ok(new GroupCodeResponse(result.code()));
     }
 
@@ -41,7 +48,7 @@ public class GroupController {
         @Parameter(hidden = true) @CurrentMember Long memberId,
         @Valid @RequestBody GroupCreateRequest request
     ) {
-        GroupService.GroupCreateResult result = groupService.createGroup(memberId, request.toCommand());
+        GroupCreateResult result = groupService.createGroup(memberId, request.toCommand());
         return ApiResponse.created(GroupCreateResponse.from(result));
     }
 
@@ -50,13 +57,13 @@ public class GroupController {
         @Parameter(hidden = true) @CurrentMember Long memberId,
         @Valid @RequestBody GroupJoinRequest request
     ) {
-        GroupService.GroupJoinResult result = groupService.joinGroup(memberId, request.toCommand());
+        GroupJoinResult result = groupService.joinGroup(memberId, request.toCommand());
         return ApiResponse.ok(GroupJoinResponse.from(result));
     }
 
     @GetMapping
     public ApiResponse<GroupListResponse> getMyGroups(@Parameter(hidden = true) @CurrentMember Long memberId) {
-        GroupService.GroupListResult result = groupService.getMyGroups(memberId);
+        GroupListResult result = groupService.getMyGroups(memberId);
         return ApiResponse.ok(GroupListResponse.from(result));
     }
 
@@ -65,7 +72,7 @@ public class GroupController {
         @Parameter(hidden = true) @CurrentMember Long memberId,
         @PathVariable Long groupId
     ) {
-        GroupService.GroupMemberListResult result = groupService.getGroupMembers(memberId, groupId);
+        GroupMemberListResult result = groupService.getGroupMembers(memberId, groupId);
         return ApiResponse.ok(GroupMemberListResponse.from(result));
     }
 
@@ -92,7 +99,7 @@ public class GroupController {
     }
 
     public record GroupCreateResponse(Long groupId, String code, String name) {
-        public static GroupCreateResponse from(GroupService.GroupCreateResult result) {
+        public static GroupCreateResponse from(GroupCreateResult result) {
             return new GroupCreateResponse(result.groupId(), result.code(), result.name());
         }
     }
@@ -111,13 +118,13 @@ public class GroupController {
     }
 
     public record GroupJoinResponse(Long groupId, String code, String name, int memberCount) {
-        public static GroupJoinResponse from(GroupService.GroupJoinResult result) {
+        public static GroupJoinResponse from(GroupJoinResult result) {
             return new GroupJoinResponse(result.groupId(), result.code(), result.name(), result.memberCount());
         }
     }
 
     public record GroupListResponse(List<GroupSummaryResponse> groups) {
-        public static GroupListResponse from(GroupService.GroupListResult result) {
+        public static GroupListResponse from(GroupListResult result) {
             return new GroupListResponse(result.groups().stream()
                 .map(GroupSummaryResponse::from)
                 .toList());
@@ -125,13 +132,13 @@ public class GroupController {
     }
 
     public record GroupSummaryResponse(Long groupId, String name, String code, int memberCount) {
-        public static GroupSummaryResponse from(GroupService.GroupSummaryResult result) {
+        public static GroupSummaryResponse from(GroupSummaryResult result) {
             return new GroupSummaryResponse(result.groupId(), result.name(), result.code(), result.memberCount());
         }
     }
 
     public record GroupMemberListResponse(List<GroupMemberResponse> members) {
-        public static GroupMemberListResponse from(GroupService.GroupMemberListResult result) {
+        public static GroupMemberListResponse from(GroupMemberListResult result) {
             return new GroupMemberListResponse(result.members().stream()
                 .map(GroupMemberResponse::from)
                 .toList());
@@ -139,7 +146,7 @@ public class GroupController {
     }
 
     public record GroupMemberResponse(Long memberId, String nickname, String profileImageUrl, int unreadRecordCount) {
-        public static GroupMemberResponse from(GroupService.GroupMemberResult result) {
+        public static GroupMemberResponse from(GroupMemberResult result) {
             return new GroupMemberResponse(
                 result.memberId(),
                 result.nickname(),

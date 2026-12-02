@@ -183,8 +183,7 @@ public class NotificationRequestService {
         Long writerMemberId,
         String nickname
     ) {
-        if (!buddyRecordProperties.isEnabled()
-            || buddyRecordProperties.isQuietTime(LocalTime.now(clock.withZone(KST)))) {
+        if (isBuddyRecordNotificationMuted()) {
             return;
         }
         request(NotificationRequestedEvent.immediate(
@@ -202,5 +201,11 @@ public class NotificationRequestService {
 
     public void cancelBuddyRecordCreated(Long recordId) {
         notificationRepository.deleteByRecord(recordId, BUDDY_RECORD_TYPES, LocalDateTime.now(clock));
+    }
+
+    /** 버디 기록 알림이 꺼져 있거나 KST 방해 금지 시간이면 보내지 않는다. */
+    private boolean isBuddyRecordNotificationMuted() {
+        return !buddyRecordProperties.isEnabled()
+            || buddyRecordProperties.isQuietTime(LocalTime.now(clock.withZone(KST)));
     }
 }

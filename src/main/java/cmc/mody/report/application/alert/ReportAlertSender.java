@@ -23,14 +23,21 @@ public class ReportAlertSender {
     public void send(ReportFiledEvent event) {
         try {
             ReportAlertSnapshot snapshot = snapshots.read(event);
-            slack.sendPayload(properties.getWebhookUrl(), ReportAlertMessage.build(event, snapshot,
-                environmentLabel(), properties.getConsoleBaseUrl(), properties.isButtonsEnabled()));
+            slack.sendPayload(properties.getWebhookUrl(), ReportAlertMessage.build(event, snapshot, messageOptions()));
             log.info("report alert sent kind={} targetId={} reportId={}",
                 event.kind(), event.targetId(), event.reportId());
         } catch (Exception exception) {
             log.warn("report alert failed kind={} targetId={} reportId={} reason={}",
                 event.kind(), event.targetId(), event.reportId(), exception.toString());
         }
+    }
+
+    private ReportAlertMessage.Options messageOptions() {
+        return new ReportAlertMessage.Options(
+            environmentLabel(),
+            properties.getConsoleBaseUrl(),
+            properties.isButtonsEnabled()
+        );
     }
 
     private String environmentLabel() {

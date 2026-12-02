@@ -33,18 +33,16 @@ public class NotificationPreferenceService {
     }
 
     public NotificationPreferenceResult updateReminderFlags(Long memberId, ReminderFlagCommand command) {
-        NotificationSetting notificationSetting = getOrCreateNotificationSetting(memberId);
-        notificationSetting.updateReminderFlags(
-            command.recordReminderEnabled(),
-            command.recordReminderEnabled(),
-            command.commentNotificationEnabled(),
-            command.challengeNotificationEnabled()
-        );
-        NotificationSetting saved = notificationSettingRepository.save(notificationSetting);
+        NotificationSetting saved = saveReminderFlags(memberId, command);
         return NotificationPreferenceResult.from(saved, findExerciseSchedules(memberId));
     }
 
     public NotificationSetting saveInitialReminderFlags(Long memberId, ReminderFlagCommand command) {
+        return saveReminderFlags(memberId, command);
+    }
+
+    /** 기록 알림 하나로 식사·운동 알림을 함께 켜고 끈다. */
+    private NotificationSetting saveReminderFlags(Long memberId, ReminderFlagCommand command) {
         NotificationSetting notificationSetting = getOrCreateNotificationSetting(memberId);
         notificationSetting.updateReminderFlags(
             command.recordReminderEnabled(),
@@ -73,20 +71,15 @@ public class NotificationPreferenceService {
         exerciseScheduleRepository.findByMemberIdAndDeletedAtIsNull(memberId)
             .forEach(ExerciseSchedule::delete);
 
-        List<ExerciseScheduleResult> savedSchedules = exerciseSchedules.stream()
+        List<ExerciseSchedule> savedSchedules = exerciseSchedules.stream()
             .map(schedule -> exerciseScheduleRepository.save(new ExerciseSchedule(
                 idGenerator.nextId(),
                 memberId,
                 schedule.dayOfWeek(),
                 schedule.time()
             )))
-            .map(ExerciseScheduleResult::from)
-            .sorted(Comparator
-                .comparing((ExerciseScheduleResult schedule) -> schedule.dayOfWeek().getValue())
-                .thenComparing(ExerciseScheduleResult::time))
             .toList();
-
-        return new ExerciseScheduleUpdateResult(savedSchedules);
+        return new ExerciseScheduleUpdateResult(toSortedResults(savedSchedules));
     }
 
     public NotificationSetting saveInitialNotificationSetting(
@@ -97,14 +90,13 @@ public class NotificationPreferenceService {
         LocalTime exerciseReminderTime
     ) {
         NotificationSetting notificationSetting = getOrCreateNotificationSetting(memberId);
-        notificationSetting.updateMealAndExercise(
+        notificationSetting.updateMealReminder(
             mealReminderEnabled,
             findMealTime(mealSchedules, MealType.BREAKFAST),
             findMealTime(mealSchedules, MealType.LUNCH),
-            findMealTime(mealSchedules, MealType.DINNER),
-            exerciseReminderEnabled,
-            exerciseReminderTime
+            findMealTime(mealSchedules, MealType.DINNER)
         );
+        notificationSetting.updateExerciseReminder(exerciseReminderEnabled, exerciseReminderTime);
         return notificationSettingRepository.save(notificationSetting);
     }
 
@@ -131,7 +123,12 @@ public class NotificationPreferenceService {
     }
 
     private List<ExerciseScheduleResult> findExerciseSchedules(Long memberId) {
-        return exerciseScheduleRepository.findByMemberIdAndDeletedAtIsNull(memberId).stream()
+        return toSortedResults(exerciseScheduleRepository.findByMemberIdAndDeletedAtIsNull(memberId));
+    }
+
+    /** 월요일부터, 같은 요일은 이른 시각부터 정렬한다. */
+    private List<ExerciseScheduleResult> toSortedResults(List<ExerciseSchedule> schedules) {
+        return schedules.stream()
             .map(ExerciseScheduleResult::from)
             .sorted(Comparator
                 .comparing((ExerciseScheduleResult schedule) -> schedule.dayOfWeek().getValue())

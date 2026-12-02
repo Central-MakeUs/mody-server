@@ -1,5 +1,6 @@
 package cmc.mody.notification.presentation;
 
+import cmc.mody.notification.application.dto.UnreadExistsResult;
 import static cmc.mody.docs.ApiDocumentDescriptions.AUTHENTICATED_API;
 import static cmc.mody.docs.ApiDocumentDescriptions.CURSOR_PAGING;
 import static cmc.mody.docs.ApiDocumentUtils.commonResponseFields;
@@ -24,8 +25,8 @@ import cmc.mody.common.config.WebConfig;
 import cmc.mody.notification.application.NotificationPushTokenService;
 import cmc.mody.notification.application.NotificationPushTokenService.RegisterPushTokenCommand;
 import cmc.mody.notification.application.NotificationService;
-import cmc.mody.notification.application.NotificationService.NotificationListResult;
-import cmc.mody.notification.application.NotificationService.NotificationResult;
+import cmc.mody.notification.application.dto.NotificationListResult;
+import cmc.mody.notification.application.dto.NotificationResult;
 import cmc.mody.notification.domain.NotificationType;
 import cmc.mody.notification.domain.PushPlatform;
 import com.epages.restdocs.apispec.ResourceSnippetParameters;
@@ -139,7 +140,7 @@ class NotificationControllerDocsTest {
     void hasUnreadNotification() throws Exception {
         given(tokenProvider.getMemberIdByAccessToken("access-token")).willReturn(1L);
         given(notificationService.hasUnreadNotification(1L))
-            .willReturn(new NotificationService.UnreadExistsResult(true));
+            .willReturn(new UnreadExistsResult(true));
 
         mockMvc.perform(get("/api/v1/notifications/unread-exists")
                 .header("Authorization", "Bearer access-token"))

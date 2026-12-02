@@ -1,5 +1,7 @@
 package cmc.mody.notification.application;
 
+import cmc.mody.notification.application.dto.UnreadExistsResult;
+import cmc.mody.notification.application.dto.NotificationListResult;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -63,7 +65,7 @@ class NotificationServiceTest {
                 )
             ));
 
-        NotificationService.NotificationListResult result = service.getNotifications(1L, null, 2, false);
+        NotificationListResult result = service.getNotifications(1L, null, 2, false);
 
         assertThat(result.notifications()).hasSize(2);
         assertThat(result.notifications().get(0).notificationId()).isEqualTo(12L);
@@ -103,7 +105,7 @@ class NotificationServiceTest {
         given(memberRepository.findById(1L)).willReturn(Optional.of(member()));
         given(notificationRepository.existsUnreadByReceiverMemberId(1L)).willReturn(true);
 
-        NotificationService.UnreadExistsResult result = service.hasUnreadNotification(1L);
+        UnreadExistsResult result = service.hasUnreadNotification(1L);
 
         assertThat(result.hasUnread()).isTrue();
     }

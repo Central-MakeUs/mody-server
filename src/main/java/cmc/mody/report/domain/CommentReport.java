@@ -1,6 +1,7 @@
 package cmc.mody.report.domain;
 
 import cmc.mody.common.domain.BaseEntity;
+import cmc.mody.record.domain.RecordComment;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -53,6 +54,11 @@ public class CommentReport extends BaseEntity {
         this.commentId = commentId;
         this.recordId = recordId;
         this.groupId = groupId;
+    }
+
+    /** 댓글이 달린 기록과 그룹을 함께 남긴다. */
+    public static CommentReport file(Long id, Long reporterMemberId, RecordComment comment) {
+        return new CommentReport(id, reporterMemberId, comment.getId(), comment.getRecordId(), comment.getGroupId());
     }
 
     public void resolve(RecordReportResolution resolution, String resolvedBy, LocalDateTime resolvedAt) {
