@@ -1,5 +1,9 @@
 package cmc.mody.grouping.presentation;
 
+import cmc.mody.grouping.application.dto.AdminGroupListResult;
+import cmc.mody.grouping.application.dto.AdminGroupMemberResult;
+import cmc.mody.grouping.application.dto.AdminGroupDetailResult;
+import cmc.mody.grouping.application.dto.AdminGroupResult;
 import cmc.mody.common.admin.AdminAccessService;
 import cmc.mody.common.api.ApiResponse;
 import cmc.mody.grouping.application.AdminGroupService;
@@ -54,19 +58,24 @@ public class AdminGroupController {
     }
 
     public record AdminGroupListResponse(List<AdminGroupResponse> groups) {
-        public static AdminGroupListResponse from(AdminGroupService.AdminGroupListResult result) {
+        public static AdminGroupListResponse from(AdminGroupListResult result) {
             return new AdminGroupListResponse(result.groups().stream().map(AdminGroupResponse::from).toList());
         }
     }
 
     public record AdminGroupResponse(Long groupId, String name, String code, long memberCount) {
-        public static AdminGroupResponse from(AdminGroupService.AdminGroupResult result) {
+        public static AdminGroupResponse from(AdminGroupResult result) {
             return new AdminGroupResponse(result.groupId(), result.name(), result.code(), result.memberCount());
         }
     }
 
-    public record AdminGroupDetailResponse(Long groupId, String name, String code, List<AdminGroupMemberResponse> members) {
-        public static AdminGroupDetailResponse from(AdminGroupService.AdminGroupDetailResult result) {
+    public record AdminGroupDetailResponse(
+        Long groupId,
+        String name,
+        String code,
+        List<AdminGroupMemberResponse> members
+    ) {
+        public static AdminGroupDetailResponse from(AdminGroupDetailResult result) {
             return new AdminGroupDetailResponse(
                 result.groupId(),
                 result.name(),
@@ -76,9 +85,19 @@ public class AdminGroupController {
         }
     }
 
-    public record AdminGroupMemberResponse(Long memberId, String nickname, String profileImageKey, LocalDateTime joinedAt) {
-        public static AdminGroupMemberResponse from(AdminGroupService.AdminGroupMemberResult result) {
-            return new AdminGroupMemberResponse(result.memberId(), result.nickname(), result.profileImageKey(), result.joinedAt());
+    public record AdminGroupMemberResponse(
+        Long memberId,
+        String nickname,
+        String profileImageKey,
+        LocalDateTime joinedAt
+    ) {
+        public static AdminGroupMemberResponse from(AdminGroupMemberResult result) {
+            return new AdminGroupMemberResponse(
+                result.memberId(),
+                result.nickname(),
+                result.profileImageKey(),
+                result.joinedAt()
+            );
         }
     }
 

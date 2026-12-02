@@ -1,5 +1,7 @@
 package cmc.mody.grouping.presentation;
 
+import cmc.mody.grouping.application.dto.AdminGroupListResult;
+import cmc.mody.grouping.application.dto.AdminGroupResult;
 import static cmc.mody.docs.ApiDocumentUtils.commonResponseFields;
 import static com.epages.restdocs.apispec.MockMvcRestDocumentationWrapper.document;
 import static com.epages.restdocs.apispec.ResourceDocumentation.resource;
@@ -34,8 +36,8 @@ class AdminGroupControllerDocsTest {
 
     @Test
     void getGroups() throws Exception {
-        given(adminGroupService.getGroups()).willReturn(new AdminGroupService.AdminGroupListResult(List.of(
-            new AdminGroupService.AdminGroupResult(1L, "모디 크루", "GROUP001", 3L)
+        given(adminGroupService.getGroups()).willReturn(new AdminGroupListResult(List.of(
+            new AdminGroupResult(1L, "모디 크루", "GROUP001", 3L)
         )));
 
         mockMvc.perform(get("/api/v1/admin/groups").header("X-Admin-Api-Key", "test-admin-key"))

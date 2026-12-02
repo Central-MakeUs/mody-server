@@ -1,10 +1,12 @@
 package cmc.mody.onboarding.presentation;
 
+import cmc.mody.grouping.application.dto.GroupCreateResult;
+import cmc.mody.grouping.application.dto.GroupJoinResult;
 import cmc.mody.auth.presentation.support.CurrentMember;
 import cmc.mody.common.api.ApiResponse;
 import cmc.mody.grouping.application.GroupService;
-import cmc.mody.grouping.application.GroupService.GroupCreateCommand;
-import cmc.mody.grouping.application.GroupService.GroupJoinCommand;
+import cmc.mody.grouping.application.dto.GroupCreateCommand;
+import cmc.mody.grouping.application.dto.GroupJoinCommand;
 import cmc.mody.notification.domain.MealType;
 import cmc.mody.onboarding.application.OnboardingService;
 import cmc.mody.onboarding.application.OnboardingService.ExerciseScheduleCommand;
@@ -97,7 +99,7 @@ public class OnboardingController {
         @Parameter(hidden = true) @CurrentMember Long memberId,
         @Valid @RequestBody GroupJoinRequest request
     ) {
-        GroupService.GroupJoinResult result = groupService.joinGroup(memberId, request.toCommand());
+        GroupJoinResult result = groupService.joinGroup(memberId, request.toCommand());
         return ApiResponse.ok(GroupJoinResponse.from(result));
     }
 
@@ -107,7 +109,7 @@ public class OnboardingController {
         @Parameter(hidden = true) @CurrentMember Long memberId,
         @Valid @RequestBody GroupCreateRequest request
     ) {
-        GroupService.GroupCreateResult result = groupService.createGroup(memberId, request.toCommand());
+        GroupCreateResult result = groupService.createGroup(memberId, request.toCommand());
         return ApiResponse.created(GroupCreateResponse.from(result));
     }
 
@@ -314,7 +316,7 @@ public class OnboardingController {
         String name,
         int memberCount
     ) {
-        public static GroupJoinResponse from(GroupService.GroupJoinResult result) {
+        public static GroupJoinResponse from(GroupJoinResult result) {
             return new GroupJoinResponse(result.groupId(), result.code(), result.name(), result.memberCount());
         }
     }
@@ -334,7 +336,7 @@ public class OnboardingController {
         String code,
         String name
     ) {
-        public static GroupCreateResponse from(GroupService.GroupCreateResult result) {
+        public static GroupCreateResponse from(GroupCreateResult result) {
             return new GroupCreateResponse(result.groupId(), result.code(), result.name());
         }
     }

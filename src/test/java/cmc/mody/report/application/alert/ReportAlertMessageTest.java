@@ -13,7 +13,8 @@ class ReportAlertMessageTest {
     @Test
     void recordAlertHasCountsLinkAndButtonsButNoReporterOrContent() throws Exception {
         Map<String, Object> payload = ReportAlertMessage.build(ReportFiledEvent.record(100L, 900L),
-            new ReportAlertSnapshot(3, 2, "작성<자>"), "dev", "https://dev-mody.store/", true);
+            new ReportAlertSnapshot(3, 2, "작성<자>"),
+            new ReportAlertMessage.Options("dev", "https://dev-mody.store/", true));
         String json = mapper.writeValueAsString(payload);
 
         assertThat(json).contains("[dev] 기록 신고", "기록 `100`", "3건", "2건", "앱에서 받지 않음",
@@ -26,7 +27,7 @@ class ReportAlertMessageTest {
     @Test
     void commentAlertWithoutButtonsOrConsoleLink() throws Exception {
         String json = mapper.writeValueAsString(ReportAlertMessage.build(ReportFiledEvent.comment(200L, 100L, 901L),
-            new ReportAlertSnapshot(1, 1, null), "prod", "", false));
+            new ReportAlertSnapshot(1, 1, null), new ReportAlertMessage.Options("prod", "", false)));
 
         assertThat(json).contains("[prod] 댓글 신고", "댓글 `200` (기록 `100`)");
         assertThat(json).doesNotContain("report_hide", "admin/reports", "작성자");

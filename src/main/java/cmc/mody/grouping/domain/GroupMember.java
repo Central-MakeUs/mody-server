@@ -1,6 +1,7 @@
 package cmc.mody.grouping.domain;
 
 import cmc.mody.common.domain.BaseEntity;
+import cmc.mody.member.domain.Member;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -63,6 +64,18 @@ public class GroupMember extends BaseEntity {
         this(id, memberId, groupId, joinedAt);
         this.displayNickname = displayNickname;
         this.displayProfileImageKey = displayProfileImageKey;
+    }
+
+    /** 회원의 현재 닉네임과 프로필 이미지를 그룹 표시 정보로 복사해 참여시킨다. */
+    public static GroupMember join(Long id, Member member, Long groupId, LocalDateTime joinedAt) {
+        return new GroupMember(
+            id,
+            member.getId(),
+            groupId,
+            member.getNickname(),
+            member.getProfileImageKey(),
+            joinedAt
+        );
     }
 
     public void leave(LocalDateTime leftAt) {

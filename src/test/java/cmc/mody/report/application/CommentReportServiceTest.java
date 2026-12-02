@@ -1,5 +1,6 @@
 package cmc.mody.report.application;
 
+import cmc.mody.report.application.dto.CommentReportResult;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -83,7 +84,7 @@ class CommentReportServiceTest {
         given(commentReportRepository.save(any(CommentReport.class)))
             .willAnswer(invocation -> invocation.getArgument(0));
 
-        CommentReportService.CommentReportResult result = service().reportComment(1L, 10L, 100L, 200L);
+        CommentReportResult result = service().reportComment(1L, 10L, 100L, 200L);
 
         assertThat(result.reportId()).isEqualTo(300L);
         assertThat(result.commentId()).isEqualTo(200L);
@@ -105,7 +106,7 @@ class CommentReportServiceTest {
         given(commentReportRepository.findByReporterMemberIdAndCommentIdAndDeletedAtIsNull(1L, 200L))
             .willReturn(Optional.of(new CommentReport(300L, 1L, 200L, 100L, 10L)));
 
-        CommentReportService.CommentReportResult result = service().reportComment(1L, 10L, 100L, 200L);
+        CommentReportResult result = service().reportComment(1L, 10L, 100L, 200L);
 
         assertThat(result.reportId()).isEqualTo(300L);
         then(commentReportRepository).should(never()).save(any());
@@ -171,10 +172,12 @@ class CommentReportServiceTest {
         return new CommentReportService(
             idGenerator,
             memberRepository,
-            modyGroupRepository,
-            groupMemberRepository,
-            activityRecordRepository,
-            activityRecordGroupRepository,
+            new ReportTargetValidator(
+                modyGroupRepository,
+                groupMemberRepository,
+                activityRecordRepository,
+                activityRecordGroupRepository
+            ),
             recordCommentRepository,
             commentReportRepository,
             events
