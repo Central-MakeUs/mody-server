@@ -132,6 +132,7 @@ public RecordCreateResult createRecord(Long memberId, RecordCreateCommand comman
 - Command는 입력 형식 검증만 하고, 엔티티 생성은 `toEntity(...)`가 맡는다. 비즈니스 규칙 검증은 엔티티가 한다.
 - Result는 `of(entity, ...)`나 `from(entity)`로 만든다. 서비스 안에서 필드를 하나씩 채우지 않는다.
 - 위치: `{feature}/application/dto/`에 유스케이스별 파일로 둔다. 서비스 파일 안에 중첩 record로 두지 않는다.
+- 예외: 관리자 조회 전용 서비스의 결과 record(`Page`, `Item`, `Detail` 등)는 서비스 안에 중첩으로 둔다. 서비스마다 이름이 겹쳐 꺼내면 접두어만 늘어난다.
 
 ## 6. 조회와 검증
 
