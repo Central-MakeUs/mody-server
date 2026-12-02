@@ -10,6 +10,18 @@ plugins {
     id("org.springframework.boot") version "3.4.1"
     id("io.spring.dependency-management") version "1.1.7"
     id("com.epages.restdocs-api-spec") version "0.19.4"
+    checkstyle
+}
+
+// docs/policy/clean-code.md 3장의 숫자 기준. 기존 코드를 정리할 때까지는 경고만 낸다.
+checkstyle {
+    toolVersion = "10.21.1"
+    configFile = file("config/checkstyle/checkstyle.xml")
+    isIgnoreFailures = true
+}
+
+tasks.named("checkstyleTest") {
+    enabled = false
 }
 
 group = "cmc"
