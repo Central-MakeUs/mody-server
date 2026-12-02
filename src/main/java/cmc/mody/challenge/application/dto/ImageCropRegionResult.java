@@ -1,6 +1,7 @@
 package cmc.mody.challenge.application.dto;
 
 import cmc.mody.challenge.domain.ChallengeProof;
+import cmc.mody.common.domain.ImageCrop;
 import java.math.BigDecimal;
 
 public record ImageCropRegionResult(
@@ -13,11 +14,7 @@ public record ImageCropRegionResult(
         if (!proof.hasCropRegion()) {
             return null;
         }
-        return new ImageCropRegionResult(
-            proof.getCropX(),
-            proof.getCropY(),
-            proof.getCropWidth(),
-            proof.getCropHeight()
-        );
+        ImageCrop crop = proof.getImageCrop();
+        return new ImageCropRegionResult(crop.getX(), crop.getY(), crop.getWidth(), crop.getHeight());
     }
 }

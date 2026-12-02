@@ -2,6 +2,7 @@ package cmc.mody.challenge.domain;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import cmc.mody.common.domain.ImageCrop;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -16,12 +17,12 @@ class ChallengeProofTest {
     void hasCropRegion() {
         ChallengeProof withCrop = new ChallengeProof(
             1L, 10L, 100L, "proofs/a.jpg",
-            BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ONE, BigDecimal.ONE,
+            new ImageCrop(BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ONE, BigDecimal.ONE),
             UPLOADED_AT
         );
         ChallengeProof partialCrop = new ChallengeProof(
             2L, 10L, 100L, "proofs/b.jpg",
-            BigDecimal.ZERO, null, BigDecimal.ONE, BigDecimal.ONE,
+            new ImageCrop(BigDecimal.ZERO, null, BigDecimal.ONE, BigDecimal.ONE),
             UPLOADED_AT
         );
         ChallengeProof withoutCrop = new ChallengeProof(3L, 10L, 100L, "proofs/c.jpg", UPLOADED_AT);

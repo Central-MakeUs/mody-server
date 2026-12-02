@@ -9,12 +9,9 @@ import cmc.mody.grouping.domain.GroupMemberStatus;
 import cmc.mody.grouping.infrastructure.repository.GroupMemberRepository;
 import cmc.mody.grouping.infrastructure.repository.ModyGroupRepository;
 import cmc.mody.record.domain.ActivityRecord;
-import cmc.mody.record.domain.ActivityRecordGroup;
-import cmc.mody.record.domain.RecordComment;
 import cmc.mody.record.domain.RecordType;
 import cmc.mody.record.infrastructure.repository.ActivityRecordGroupRepository;
 import cmc.mody.record.infrastructure.repository.ActivityRecordRepository;
-import cmc.mody.record.infrastructure.repository.RecordCommentRepository;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.List;
@@ -31,7 +28,7 @@ public class AdminRecordService {
     private final GroupMemberRepository groupMemberRepository;
     private final ActivityRecordRepository activityRecordRepository;
     private final ActivityRecordGroupRepository activityRecordGroupRepository;
-    private final RecordCommentRepository recordCommentRepository;
+    private final RecordRemover recordRemover;
     private final PhotoUrlResolver photoUrlResolver;
 
     @Transactional(readOnly = true)
@@ -76,7 +73,7 @@ public class AdminRecordService {
 
     @Transactional
     public void deleteRecord(Long groupId, Long recordId) {
-        deleteWithShares(getGroupRecord(groupId, recordId));
+        recordRemover.removeWithCommentsAndShares(getGroupRecord(groupId, recordId));
     }
 
     /**
@@ -87,20 +84,12 @@ public class AdminRecordService {
         return activityRecordRepository.findById(recordId)
             .filter(ActivityRecord::isActive)
             .map(record -> {
-                deleteWithShares(record);
+                recordRemover.removeWithCommentsAndShares(record);
                 return true;
             })
             .orElse(false);
     }
 
-    private void deleteWithShares(ActivityRecord record) {
-        Long recordId = record.getId();
-        recordCommentRepository.findByRecordIdInAndDeletedAtIsNull(List.of(recordId))
-            .forEach(RecordComment::delete);
-        activityRecordGroupRepository.findByRecordIdAndDeletedAtIsNull(recordId)
-            .forEach(ActivityRecordGroup::delete);
-        record.delete();
-    }
 
     private ActivityRecord getGroupRecord(Long groupId, Long recordId) {
         validateGroup(groupId);

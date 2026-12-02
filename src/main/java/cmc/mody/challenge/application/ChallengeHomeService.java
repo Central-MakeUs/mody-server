@@ -293,15 +293,9 @@ public class ChallengeHomeService {
         Set<Long> recordedMemberIds
     ) {
         Set<Long> activeMemberIds = groupMemberHistory.stream()
-            .filter(groupMember -> isActiveOn(groupMember, recordDate))
+            .filter(groupMember -> groupMember.wasJoinedOn(recordDate))
             .map(GroupMember::getMemberId)
             .collect(Collectors.toSet());
         return !activeMemberIds.isEmpty() && recordedMemberIds.containsAll(activeMemberIds);
-    }
-
-    private boolean isActiveOn(GroupMember groupMember, LocalDate date) {
-        LocalDate joinedDate = groupMember.getJoinedAt().toLocalDate();
-        LocalDate leftDate = groupMember.getLeftAt() == null ? null : groupMember.getLeftAt().toLocalDate();
-        return !joinedDate.isAfter(date) && (leftDate == null || leftDate.isAfter(date));
     }
 }

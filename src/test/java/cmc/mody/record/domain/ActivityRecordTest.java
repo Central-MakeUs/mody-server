@@ -2,6 +2,7 @@ package cmc.mody.record.domain;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import cmc.mody.common.domain.ImageCrop;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;

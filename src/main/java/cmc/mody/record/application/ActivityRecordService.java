@@ -74,6 +74,7 @@ public class ActivityRecordService {
     private final ImageVariantLookup imageVariantLookup;
     private final PhotoUrlResolver photoUrlResolver;
     private final ApplicationEventPublisher eventPublisher;
+    private final RecordRemover recordRemover;
 
     @Transactional(readOnly = true)
     public ActivityCalendarResult getActivityCalendar(Long memberId, Long groupId, LocalDate baseDate) {
@@ -428,11 +429,7 @@ public class ActivityRecordService {
         getMember(memberId);
         ActivityRecord record = getOwnRecordOrThrow(memberId, recordId);
 
-        recordCommentRepository.findByRecordIdInAndDeletedAtIsNull(List.of(recordId))
-            .forEach(RecordComment::delete);
-        activityRecordGroupRepository.findByRecordIdAndDeletedAtIsNull(recordId)
-            .forEach(ActivityRecordGroup::delete);
-        record.delete();
+        recordRemover.removeWithCommentsAndShares(record);
         notificationRequestService.cancelBuddyRecordCreated(recordId);
         log.info("record deleted recordId={}", recordId);
     }

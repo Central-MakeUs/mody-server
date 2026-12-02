@@ -1,6 +1,7 @@
 package cmc.mody.record.domain;
 
 import cmc.mody.common.domain.BaseEntity;
+import cmc.mody.common.domain.ImageCrop;
 import jakarta.persistence.Column;
 import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;

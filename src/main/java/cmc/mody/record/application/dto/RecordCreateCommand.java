@@ -1,7 +1,7 @@
 package cmc.mody.record.application.dto;
 
 import cmc.mody.record.domain.ActivityRecord;
-import cmc.mody.record.domain.ImageCrop;
+import cmc.mody.common.domain.ImageCrop;
 import cmc.mody.record.domain.RecordType;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
