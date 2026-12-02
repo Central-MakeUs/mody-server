@@ -22,6 +22,8 @@ import lombok.NoArgsConstructor;
 public class Member extends BaseEntity {
     public static final int MAX_NICKNAME_LENGTH = 14;
     private static final String PROFILE_IMAGE_KEY_PREFIX = "profiles/";
+    private static final String FALLBACK_NICKNAME_PREFIX = "mody";
+    private static final int FALLBACK_NICKNAME_SUFFIX_LENGTH = 10;
 
     @Column(nullable = false, length = MAX_NICKNAME_LENGTH)
     private String nickname;
@@ -62,6 +64,24 @@ public class Member extends BaseEntity {
 
     public static Member oauthMember(Long id, String nickname, String profileImageUrl) {
         return new Member(id, nickname, null, null, profileImageUrl);
+    }
+
+    /** 소셜 가입. 제공자 닉네임이 없으면 `mody` + 회원 id 끝 10자리, 길면 최대 길이까지 자른다. */
+    public static Member signUpWithOAuth(Long id, String providerNickname, String profileImageUrl) {
+        return oauthMember(id, oauthNickname(providerNickname, id), profileImageUrl);
+    }
+
+    private static String oauthNickname(String providerNickname, Long id) {
+        if (providerNickname != null && !providerNickname.isBlank()) {
+            return providerNickname.length() > MAX_NICKNAME_LENGTH
+                ? providerNickname.substring(0, MAX_NICKNAME_LENGTH)
+                : providerNickname;
+        }
+        String idText = String.valueOf(id);
+        String suffix = idText.length() > FALLBACK_NICKNAME_SUFFIX_LENGTH
+            ? idText.substring(idText.length() - FALLBACK_NICKNAME_SUFFIX_LENGTH)
+            : idText;
+        return FALLBACK_NICKNAME_PREFIX + suffix;
     }
 
     /** 온보딩 개인 정보 입력. 한 번 마친 회원은 다시 할 수 없다. */

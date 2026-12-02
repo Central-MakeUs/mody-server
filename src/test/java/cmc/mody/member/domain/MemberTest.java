@@ -85,4 +85,19 @@ class MemberTest {
 
         assertThat(member.daysTogether(LocalDate.of(2026, 12, 2))).isZero();
     }
+
+    @Test
+    @DisplayName("소셜 가입은 제공자 닉네임을 쓰고, 최대 길이를 넘으면 자른다.")
+    void signUpWithOAuthUsesProviderNickname() {
+        assertThat(Member.signUpWithOAuth(MEMBER_ID, "카카오닉네임", null).getNickname()).isEqualTo("카카오닉네임");
+        assertThat(Member.signUpWithOAuth(MEMBER_ID, "가".repeat(20), null).getNickname())
+            .isEqualTo("가".repeat(Member.MAX_NICKNAME_LENGTH));
+    }
+
+    @Test
+    @DisplayName("제공자 닉네임이 없으면 mody와 회원 id 끝 10자리로 닉네임을 만든다.")
+    void signUpWithOAuthFallsBackToIdNickname() {
+        assertThat(Member.signUpWithOAuth(7_399_359_383_552L, null, null).getNickname()).isEqualTo("mody9359383552");
+        assertThat(Member.signUpWithOAuth(42L, " ", null).getNickname()).isEqualTo("mody42");
+    }
 }
