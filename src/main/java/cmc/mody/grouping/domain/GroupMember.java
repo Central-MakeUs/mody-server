@@ -1,6 +1,7 @@
 package cmc.mody.grouping.domain;
 
 import cmc.mody.common.domain.BaseEntity;
+import cmc.mody.member.domain.Member;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -69,6 +70,11 @@ public class GroupMember extends BaseEntity {
         this.groupMemberStatus = GroupMemberStatus.LEFT;
         this.leftAt = leftAt;
         delete();
+    }
+
+    /** 그룹 닉네임이 없으면 회원 닉네임을 쓴다. */
+    public String displayName(Member member) {
+        return displayNickname == null ? member.getNickname() : displayNickname;
     }
 
     public void updateDisplayNickname(String displayNickname) {

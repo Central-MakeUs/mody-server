@@ -18,13 +18,16 @@ import cmc.mody.member.infrastructure.repository.WeightRecordRepository;
 import cmc.mody.notification.application.NotificationPreferenceService;
 import cmc.mody.notification.domain.MealType;
 import cmc.mody.notification.domain.NotificationSetting;
-import cmc.mody.onboarding.application.OnboardingService.ExerciseScheduleCommand;
-import cmc.mody.onboarding.application.OnboardingService.HealthConnectionCommand;
-import cmc.mody.onboarding.application.OnboardingService.MealScheduleCommand;
-import cmc.mody.onboarding.application.OnboardingService.NotificationSetupCommand;
-import cmc.mody.onboarding.application.OnboardingService.ProfileSetupCommand;
-import cmc.mody.onboarding.application.OnboardingService.ProfileSetupResult;
-import cmc.mody.onboarding.application.OnboardingService.WeightSetupCommand;
+import cmc.mody.onboarding.application.dto.ExerciseScheduleCommand;
+import cmc.mody.onboarding.application.dto.HealthConnectionCommand;
+import cmc.mody.onboarding.application.dto.HealthConnectionResult;
+import cmc.mody.onboarding.application.dto.MealScheduleCommand;
+import cmc.mody.onboarding.application.dto.NotificationSetupCommand;
+import cmc.mody.onboarding.application.dto.NotificationSetupResult;
+import cmc.mody.onboarding.application.dto.ProfileSetupCommand;
+import cmc.mody.onboarding.application.dto.ProfileSetupResult;
+import cmc.mody.onboarding.application.dto.WeightSetupCommand;
+import cmc.mody.onboarding.application.dto.WeightSetupResult;
 import java.math.BigDecimal;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
@@ -131,7 +134,7 @@ class OnboardingServiceTest {
         given(weightRecordRepository.save(any(WeightRecord.class)))
             .willAnswer(invocation -> invocation.getArgument(0));
 
-        OnboardingService.WeightSetupResult result = service.setupWeight(
+        WeightSetupResult result = service.setupWeight(
             1L,
             new WeightSetupCommand(BigDecimal.valueOf(72.5), BigDecimal.valueOf(68.0))
         );
@@ -152,7 +155,7 @@ class OnboardingServiceTest {
         ))
             .willReturn(new NotificationSetting(20L, 1L));
 
-        OnboardingService.NotificationSetupResult result = service.setupNotifications(
+        NotificationSetupResult result = service.setupNotifications(
             1L,
             new NotificationSetupCommand(
                 true,
@@ -161,7 +164,7 @@ class OnboardingServiceTest {
             )
         );
 
-        assertThat(result).isEqualTo(new OnboardingService.NotificationSetupResult(20L, true));
+        assertThat(result).isEqualTo(new NotificationSetupResult(20L, true));
         then(notificationPreferenceService).should()
             .saveInitialReminderFlags(eq(1L), any(NotificationPreferenceService.ReminderFlagCommand.class));
     }
@@ -172,7 +175,7 @@ class OnboardingServiceTest {
         Member member = Member.oauthMember(1L, "temp", null);
         given(memberRepository.findById(1L)).willReturn(Optional.of(member));
 
-        OnboardingService.HealthConnectionResult result = service.updateHealthConnection(
+        HealthConnectionResult result = service.updateHealthConnection(
             1L,
             new HealthConnectionCommand(true)
         );

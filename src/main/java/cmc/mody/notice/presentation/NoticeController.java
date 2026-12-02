@@ -3,6 +3,8 @@ package cmc.mody.notice.presentation;
 import cmc.mody.auth.presentation.support.CurrentMember;
 import cmc.mody.common.api.ApiResponse;
 import cmc.mody.notice.application.NoticeService;
+import cmc.mody.notice.application.dto.NoticeDetailResult;
+import cmc.mody.notice.application.dto.NoticeListResult;
 import io.swagger.v3.oas.annotations.Parameter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -18,7 +20,7 @@ public class NoticeController {
     private final NoticeService noticeService;
 
     @GetMapping
-    public ApiResponse<NoticeService.NoticeListResult> getNotices(
+    public ApiResponse<NoticeListResult> getNotices(
         @Parameter(hidden = true) @CurrentMember Long memberId,
         @RequestParam(required = false) Long cursor,
         @RequestParam(required = false) Integer size
@@ -27,7 +29,7 @@ public class NoticeController {
     }
 
     @GetMapping("/{noticeId}")
-    public ApiResponse<NoticeService.NoticeDetailResult> getNotice(
+    public ApiResponse<NoticeDetailResult> getNotice(
         @Parameter(hidden = true) @CurrentMember Long memberId,
         @PathVariable Long noticeId
     ) {

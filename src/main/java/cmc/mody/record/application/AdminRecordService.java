@@ -3,6 +3,7 @@ package cmc.mody.record.application;
 import cmc.mody.common.image.PhotoUrlResolver;
 import cmc.mody.common.api.exception.GeneralException;
 import cmc.mody.common.api.status.ErrorStatus;
+import cmc.mody.grouping.domain.GroupMember;
 import cmc.mody.grouping.domain.ModyGroup;
 import cmc.mody.grouping.domain.GroupMemberStatus;
 import cmc.mody.grouping.infrastructure.repository.GroupMemberRepository;
@@ -36,18 +37,28 @@ public class AdminRecordService {
     @Transactional(readOnly = true)
     public AdminRecordListResult getRecords(Long groupId) {
         validateGroup(groupId);
-        Map<Long, String> nicknamesByMemberId = groupMemberRepository
+        Map<Long, String> nicknamesByMemberId = findGroupNicknames(groupId);
+        return new AdminRecordListResult(activityRecordRepository.findActiveAdminRecordsByGroupId(groupId).stream()
+            .map(record -> AdminRecordResult.from(record, nicknamesByMemberId.get(record.getMemberId()),
+                photoUrlResolver))
+            .toList());
+    }
+
+    /** 그룹 닉네임을 정한 그룹원만 담는다. */
+    private Map<Long, String> findGroupNicknames(Long groupId) {
+        return groupMemberRepository
             .findByGroupIdAndGroupMemberStatusAndDeletedAtIsNullOrderByJoinedAtAsc(groupId, GroupMemberStatus.JOINED)
             .stream()
-            .filter(groupMember -> groupMember.getDisplayNickname() != null && !groupMember.getDisplayNickname().isBlank())
+            .filter(groupMember -> hasText(groupMember.getDisplayNickname()))
             .collect(Collectors.toMap(
-                groupMember -> groupMember.getMemberId(),
-                groupMember -> groupMember.getDisplayNickname(),
+                GroupMember::getMemberId,
+                GroupMember::getDisplayNickname,
                 (first, ignored) -> first
             ));
-        return new AdminRecordListResult(activityRecordRepository.findActiveAdminRecordsByGroupId(groupId).stream()
-            .map(record -> AdminRecordResult.from(record, nicknamesByMemberId.get(record.getMemberId()), photoUrlResolver))
-            .toList());
+    }
+
+    private boolean hasText(String value) {
+        return value != null && !value.isBlank();
     }
 
     @Transactional

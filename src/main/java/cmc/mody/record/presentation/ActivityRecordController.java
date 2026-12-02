@@ -3,9 +3,21 @@ package cmc.mody.record.presentation;
 import cmc.mody.auth.presentation.support.CurrentMember;
 import cmc.mody.common.api.ApiResponse;
 import cmc.mody.record.application.ActivityRecordService;
-import cmc.mody.record.application.ActivityRecordService.CommentCreateCommand;
-import cmc.mody.record.application.ActivityRecordService.ImageCropRegionCommand;
-import cmc.mody.record.application.ActivityRecordService.RecordCreateCommand;
+import cmc.mody.record.application.dto.ActivityCalendarResult;
+import cmc.mody.record.application.dto.ActivityDayResult;
+import cmc.mody.record.application.dto.CommentCreateCommand;
+import cmc.mody.record.application.dto.CommentCreateResult;
+import cmc.mody.record.application.dto.CommentCursorResult;
+import cmc.mody.record.application.dto.CommentResult;
+import cmc.mody.record.application.dto.CursorRequest;
+import cmc.mody.record.application.dto.ImageCropRegionCommand;
+import cmc.mody.record.application.dto.ImageCropRegionResult;
+import cmc.mody.record.application.dto.RecordCreateCommand;
+import cmc.mody.record.application.dto.RecordCreateResult;
+import cmc.mody.record.application.dto.RecordCursorResult;
+import cmc.mody.record.application.dto.RecordDetailPageResult;
+import cmc.mody.record.application.dto.RecordDetailResult;
+import cmc.mody.record.application.dto.RecordSummaryResult;
 import cmc.mody.record.domain.RecordType;
 import io.swagger.v3.oas.annotations.Parameter;
 import jakarta.validation.Valid;
@@ -53,7 +65,7 @@ public class ActivityRecordController {
         @PathVariable Long groupId,
         @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate baseDate
     ) {
-        ActivityRecordService.ActivityCalendarResult result = activityRecordService.getActivityCalendar(
+        ActivityCalendarResult result = activityRecordService.getActivityCalendar(
             memberId,
             groupId,
             baseDate
@@ -69,12 +81,11 @@ public class ActivityRecordController {
         @RequestParam(required = false) Long cursor,
         @RequestParam(defaultValue = "20") int size
     ) {
-        ActivityRecordService.RecordCursorResult result = activityRecordService.getRecords(
+        RecordCursorResult result = activityRecordService.getRecords(
             memberId,
             groupId,
             date,
-            cursor,
-            size
+            CursorRequest.of(cursor, size)
         );
         return ApiResponse.ok(RecordCursorResponse.from(result));
     }
@@ -87,12 +98,11 @@ public class ActivityRecordController {
         @RequestParam(required = false) Long cursor,
         @RequestParam(defaultValue = "20") int size
     ) {
-        ActivityRecordService.RecordDetailPageResult result = activityRecordService.getRecordDetail(
+        RecordDetailPageResult result = activityRecordService.getRecordDetail(
             memberId,
             groupId,
             recordId,
-            cursor,
-            size
+            CursorRequest.of(cursor, size)
         );
         return ApiResponse.ok(RecordDetailResponse.from(result));
     }
@@ -105,12 +115,11 @@ public class ActivityRecordController {
         @RequestParam(required = false) Long cursor,
         @RequestParam(defaultValue = "20") int size
     ) {
-        ActivityRecordService.CommentCursorResult result = activityRecordService.getRecordComments(
+        CommentCursorResult result = activityRecordService.getRecordComments(
             memberId,
             groupId,
             recordId,
-            cursor,
-            size
+            CursorRequest.of(cursor, size)
         );
         return ApiResponse.ok(CommentCursorResponse.from(result));
     }
@@ -121,7 +130,7 @@ public class ActivityRecordController {
         @Parameter(hidden = true) @CurrentMember Long memberId,
         @Valid @RequestBody RecordCreateRequest request
     ) {
-        ActivityRecordService.RecordCreateResult result = activityRecordService.createRecord(
+        RecordCreateResult result = activityRecordService.createRecord(
             memberId,
             request.toCommand()
         );
@@ -145,7 +154,7 @@ public class ActivityRecordController {
         @PathVariable Long recordId,
         @Valid @RequestBody CommentCreateRequest request
     ) {
-        ActivityRecordService.CommentCreateResult result = activityRecordService.createComment(
+        CommentCreateResult result = activityRecordService.createComment(
             memberId,
             groupId,
             recordId,
@@ -170,7 +179,7 @@ public class ActivityRecordController {
         LocalDate weekEndDate,
         List<ActivityDayResponse> days
     ) {
-        public static ActivityCalendarResponse from(ActivityRecordService.ActivityCalendarResult result) {
+        public static ActivityCalendarResponse from(ActivityCalendarResult result) {
             return new ActivityCalendarResponse(
                 result.weekStartDate(),
                 result.weekEndDate(),
@@ -182,13 +191,13 @@ public class ActivityRecordController {
     }
 
     public record ActivityDayResponse(LocalDate date, String dayOfWeek, boolean hasRecord) {
-        public static ActivityDayResponse from(ActivityRecordService.ActivityDayResult result) {
+        public static ActivityDayResponse from(ActivityDayResult result) {
             return new ActivityDayResponse(result.date(), result.date().getDayOfWeek().name(), result.hasRecord());
         }
     }
 
     public record RecordCursorResponse(List<RecordSummaryResponse> records, Long nextCursor, boolean hasNext) {
-        public static RecordCursorResponse from(ActivityRecordService.RecordCursorResult result) {
+        public static RecordCursorResponse from(RecordCursorResult result) {
             return new RecordCursorResponse(result.records().stream()
                 .map(RecordSummaryResponse::from)
                 .toList(), result.nextCursor(), result.hasNext());
@@ -211,7 +220,7 @@ public class ActivityRecordController {
         ImageCropRegionResponse imageCropRegion,
         int recordingStreakDays
     ) {
-        public static RecordSummaryResponse from(ActivityRecordService.RecordSummaryResult result) {
+        public static RecordSummaryResponse from(RecordSummaryResult result) {
             return new RecordSummaryResponse(
                 result.recordId(),
                 result.recordType(),
@@ -238,7 +247,7 @@ public class ActivityRecordController {
         Long nextCursor,
         boolean hasNext
     ) {
-        public static RecordDetailResponse from(ActivityRecordService.RecordDetailPageResult result) {
+        public static RecordDetailResponse from(RecordDetailPageResult result) {
             return new RecordDetailResponse(
                 result.totalCount(),
                 result.currentIndex(),
@@ -267,7 +276,7 @@ public class ActivityRecordController {
         ImageCropRegionResponse imageCropRegion,
         boolean isMine
     ) {
-        public static RecordDetailItemResponse from(ActivityRecordService.RecordDetailResult result) {
+        public static RecordDetailItemResponse from(RecordDetailResult result) {
             return new RecordDetailItemResponse(
                 result.recordId(),
                 result.recordType(),
@@ -288,7 +297,7 @@ public class ActivityRecordController {
     }
 
     public record CommentCursorResponse(List<CommentResponse> comments, Long nextCursor, boolean hasNext) {
-        public static CommentCursorResponse from(ActivityRecordService.CommentCursorResult result) {
+        public static CommentCursorResponse from(CommentCursorResult result) {
             return new CommentCursorResponse(result.comments().stream()
                 .map(CommentResponse::from)
                 .toList(), result.nextCursor(), result.hasNext());
@@ -306,7 +315,7 @@ public class ActivityRecordController {
         LocalDateTime createdAt,
         boolean isMine
     ) {
-        public static CommentResponse from(ActivityRecordService.CommentResult result) {
+        public static CommentResponse from(CommentResult result) {
             return new CommentResponse(
                 result.commentId(),
                 result.memberId(),
@@ -444,7 +453,7 @@ public class ActivityRecordController {
     }
 
     public record ImageCropRegionResponse(BigDecimal x, BigDecimal y, BigDecimal width, BigDecimal height) {
-        public static ImageCropRegionResponse from(ActivityRecordService.ImageCropRegionResult result) {
+        public static ImageCropRegionResponse from(ImageCropRegionResult result) {
             if (result == null) {
                 return null;
             }
@@ -453,7 +462,7 @@ public class ActivityRecordController {
     }
 
     public record RecordCreateResponse(Long recordId, List<Long> groupIds) {
-        public static RecordCreateResponse from(ActivityRecordService.RecordCreateResult result) {
+        public static RecordCreateResponse from(RecordCreateResult result) {
             return new RecordCreateResponse(result.recordId(), result.groupIds());
         }
     }
@@ -469,7 +478,7 @@ public class ActivityRecordController {
     }
 
     public record CommentCreateResponse(Long commentId, Long recordId) {
-        public static CommentCreateResponse from(ActivityRecordService.CommentCreateResult result) {
+        public static CommentCreateResponse from(CommentCreateResult result) {
             return new CommentCreateResponse(result.commentId(), result.recordId());
         }
     }
