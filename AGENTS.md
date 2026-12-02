@@ -14,7 +14,7 @@ This is a single-module Java/Spring Boot backend. Application code lives under `
 
 ## Coding Style & Naming Conventions
 
-Use Java 21 and Spring Boot 3.4.1 conventions. Keep the root package `cmc.mody`; organize new code by feature package where practical. Follow 4-space indentation, UTF-8, LF endings, final newlines, and a 120-character line limit. Prefer clear Java names: classes and records in `PascalCase`, methods and fields in `camelCase`, and enum entries in uppercase style. Use `ApiResponse` and existing status types for API responses.
+Follow `docs/policy/clean-code.md` for domain logic placement, service flow, method size, and naming. Use Java 21 and Spring Boot 3.4.1 conventions. Keep the root package `cmc.mody`; organize new code by feature package where practical. Follow 4-space indentation, UTF-8, LF endings, final newlines, and a 120-character line limit. Prefer clear Java names: classes and records in `PascalCase`, methods and fields in `camelCase`, and enum entries in uppercase style. Use `ApiResponse` and existing status types for API responses.
 
 ## Testing Guidelines
 
