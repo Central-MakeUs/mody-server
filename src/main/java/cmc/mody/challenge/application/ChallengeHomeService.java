@@ -19,6 +19,7 @@ import cmc.mody.member.domain.Member;
 import cmc.mody.member.infrastructure.repository.MemberRepository;
 import cmc.mody.notification.application.BuddyNudgeDedupeKey;
 import cmc.mody.notification.application.NotificationRequestService;
+import cmc.mody.notification.application.dto.BuddyNudgeNotificationCommand;
 import cmc.mody.notification.domain.NotificationType;
 import cmc.mody.notification.infrastructure.repository.NotificationRepository;
 import cmc.mody.record.domain.ActivityRecord;
@@ -104,13 +105,13 @@ public class ChallengeHomeService {
             throw new GeneralException(ErrorStatus.CHALLENGE_NUDGE_ALREADY_SENT);
         }
 
-        notificationRequestService.requestBuddyNudge(
+        notificationRequestService.requestBuddyNudge(new BuddyNudgeNotificationCommand(
             groupId,
             sender.getMemberId(),
             sender.getDisplayNickname(),
             receiverMemberId,
             today.toString()
-        );
+        ));
         return new NudgeResult(true, NudgeButtonStatus.NUDGED);
     }
 

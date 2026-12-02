@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.then;
 import static org.mockito.Mockito.never;
 
+import cmc.mody.notification.application.dto.BuddyRecordCreatedNotificationCommand;
 import cmc.mody.notification.application.event.NotificationRequestedEvent;
 import cmc.mody.notification.domain.NotificationType;
 import cmc.mody.notification.infrastructure.repository.NotificationRepository;
@@ -42,7 +43,11 @@ class NotificationRequestServiceTest {
     void requestBuddyRecordCreated() {
         NotificationRequestService service = service(true, "2026-10-26T12:00:00+09:00");
 
-        service.requestBuddyRecordCreated(NotificationType.BUDDY_EXERCISE_RECORDED, 10L, 50L, 1L, "민석");
+        service.requestBuddyRecordCreated(
+
+            new BuddyRecordCreatedNotificationCommand(
+                NotificationType.BUDDY_EXERCISE_RECORDED, 10L, 50L, 1L, "민석"
+            ));
 
         then(eventPublisher).should().publishEvent(eventCaptor.capture());
         NotificationRequestedEvent event = eventCaptor.getValue();
@@ -61,7 +66,9 @@ class NotificationRequestServiceTest {
     void skipWhenDisabled() {
         NotificationRequestService service = service(false, "2026-10-26T12:00:00+09:00");
 
-        service.requestBuddyRecordCreated(NotificationType.BUDDY_MEAL_RECORDED, 10L, 50L, 1L, "민석");
+        service.requestBuddyRecordCreated(
+
+            new BuddyRecordCreatedNotificationCommand(NotificationType.BUDDY_MEAL_RECORDED, 10L, 50L, 1L, "민석"));
 
         then(eventPublisher).should(never()).publishEvent(any(Object.class));
     }
@@ -72,8 +79,11 @@ class NotificationRequestServiceTest {
         NotificationRequestService atMidnight = service(true, "2026-10-26T00:00:00+09:00");
         NotificationRequestService beforeFive = service(true, "2026-10-26T04:59:59+09:00");
 
-        atMidnight.requestBuddyRecordCreated(NotificationType.BUDDY_MEAL_RECORDED, 10L, 50L, 1L, "민석");
-        beforeFive.requestBuddyRecordCreated(NotificationType.BUDDY_MEAL_RECORDED, 10L, 51L, 1L, "민석");
+        atMidnight.requestBuddyRecordCreated(
+
+            new BuddyRecordCreatedNotificationCommand(NotificationType.BUDDY_MEAL_RECORDED, 10L, 50L, 1L, "민석"));
+        beforeFive.requestBuddyRecordCreated(
+            new BuddyRecordCreatedNotificationCommand(NotificationType.BUDDY_MEAL_RECORDED, 10L, 51L, 1L, "민석"));
 
         then(eventPublisher).should(never()).publishEvent(any(Object.class));
     }

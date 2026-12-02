@@ -1,6 +1,6 @@
 package cmc.mody.mypage.application.dto;
 
-import cmc.mody.notification.application.NotificationPreferenceService;
+import cmc.mody.notification.application.dto.NotificationPreferenceResult;
 import java.util.List;
 
 public record NotificationSettingResult(
@@ -11,7 +11,7 @@ public record NotificationSettingResult(
     List<ExerciseScheduleResult> exerciseSchedules
 ) {
     public static NotificationSettingResult from(
-        NotificationPreferenceService.NotificationPreferenceResult result
+        NotificationPreferenceResult result
     ) {
         return new NotificationSettingResult(
             result.recordReminderEnabled(),

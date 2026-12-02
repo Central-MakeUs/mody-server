@@ -1,5 +1,10 @@
 package cmc.mody.mypage.application;
 
+import cmc.mody.notification.application.dto.ExerciseReminderResult;
+import cmc.mody.notification.application.dto.ExerciseReminderUpdateResult;
+import cmc.mody.notification.application.dto.MealReminderResult;
+import cmc.mody.notification.application.dto.NotificationFlagsCommand;
+import cmc.mody.notification.application.dto.NotificationPreferenceResult;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -446,7 +451,7 @@ class MypageServiceTest {
         given(memberRepository.findById(1L)).willReturn(Optional.of(member()));
         given(notificationPreferenceService.updateReminderFlags(
             eq(1L),
-            any(NotificationPreferenceService.ReminderFlagCommand.class)
+            any(NotificationFlagsCommand.class)
         )).willReturn(preferences());
 
         service.updateNotificationSettings(
@@ -456,7 +461,7 @@ class MypageServiceTest {
 
         then(notificationPreferenceService).should().updateReminderFlags(
             eq(1L),
-            any(NotificationPreferenceService.ReminderFlagCommand.class)
+            any(NotificationFlagsCommand.class)
         );
     }
 
@@ -470,7 +475,7 @@ class MypageServiceTest {
             any()
         )).willReturn(preferences());
         given(notificationPreferenceService.updateExerciseSchedules(eq(1L), any()))
-            .willReturn(new NotificationPreferenceService.ExerciseScheduleUpdateResult(
+            .willReturn(new ExerciseReminderUpdateResult(
                 preferences().exerciseSchedules()
             ));
 
@@ -504,7 +509,9 @@ class MypageServiceTest {
         WeightRecord weightRecord = new WeightRecord(12L, 1L, LocalDate.now(), BigDecimal.valueOf(72.5), BigDecimal.ZERO);
         NotificationSetting notificationSetting = new NotificationSetting(13L, 1L);
         ExerciseSchedule exerciseSchedule = new ExerciseSchedule(14L, 1L, DayOfWeek.MONDAY, LocalTime.of(7, 30));
-        Notification notification = new Notification(15L, 1L, NotificationType.COMMENT, "title", "content");
+        Notification notification = new Notification(
+            15L, 1L, NotificationType.COMMENT, "title", "content", LocalDateTime.now()
+        );
         MemberPushToken pushToken = new MemberPushToken(
             16L,
             1L,
@@ -672,28 +679,28 @@ class MypageServiceTest {
         return new Member(1L, "민석", LocalDate.of(2000, 1, 1), BigDecimal.valueOf(68.0));
     }
 
-    private NotificationPreferenceService.NotificationPreferenceResult preferences() {
-        return new NotificationPreferenceService.NotificationPreferenceResult(
+    private NotificationPreferenceResult preferences() {
+        return new NotificationPreferenceResult(
             true,
             true,
             true,
             List.of(
-                new NotificationPreferenceService.MealScheduleResult(
+                new MealReminderResult(
                     MealType.BREAKFAST,
                     LocalTime.of(8, 0),
                     false
                 ),
-                new NotificationPreferenceService.MealScheduleResult(MealType.LUNCH, null, true),
-                new NotificationPreferenceService.MealScheduleResult(
+                new MealReminderResult(MealType.LUNCH, null, true),
+                new MealReminderResult(
                     MealType.DINNER,
                     LocalTime.of(18, 0),
                     false
                 )
             ),
             List.of(
-                new NotificationPreferenceService.ExerciseScheduleResult(DayOfWeek.MONDAY, LocalTime.of(7, 30)),
-                new NotificationPreferenceService.ExerciseScheduleResult(DayOfWeek.WEDNESDAY, LocalTime.of(20, 0)),
-                new NotificationPreferenceService.ExerciseScheduleResult(DayOfWeek.FRIDAY, LocalTime.of(9, 0))
+                new ExerciseReminderResult(DayOfWeek.MONDAY, LocalTime.of(7, 30)),
+                new ExerciseReminderResult(DayOfWeek.WEDNESDAY, LocalTime.of(20, 0)),
+                new ExerciseReminderResult(DayOfWeek.FRIDAY, LocalTime.of(9, 0))
             )
         );
     }

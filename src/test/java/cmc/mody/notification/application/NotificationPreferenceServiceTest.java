@@ -1,5 +1,11 @@
 package cmc.mody.notification.application;
 
+import cmc.mody.notification.application.dto.ExerciseReminderCommand;
+import cmc.mody.notification.application.dto.ExerciseReminderUpdateResult;
+import cmc.mody.notification.application.dto.MealReminderCommand;
+import cmc.mody.notification.application.dto.MealReminderResult;
+import cmc.mody.notification.application.dto.NotificationFlagsCommand;
+import cmc.mody.notification.application.dto.NotificationPreferenceResult;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
@@ -50,7 +56,7 @@ class NotificationPreferenceServiceTest {
         given(exerciseScheduleRepository.findByMemberIdAndDeletedAtIsNull(1L))
             .willReturn(List.of(new ExerciseSchedule(10L, 1L, DayOfWeek.MONDAY, LocalTime.of(7, 30))));
 
-        NotificationPreferenceService.NotificationPreferenceResult result = service.getPreferences(1L);
+        NotificationPreferenceResult result = service.getPreferences(1L);
 
         assertThat(result.recordReminderEnabled()).isTrue();
         assertThat(result.commentNotificationEnabled()).isTrue();
@@ -70,7 +76,7 @@ class NotificationPreferenceServiceTest {
             .willAnswer(invocation -> invocation.getArgument(0));
         given(exerciseScheduleRepository.findByMemberIdAndDeletedAtIsNull(1L)).willReturn(List.of());
 
-        service.updateReminderFlags(1L, new NotificationPreferenceService.ReminderFlagCommand(
+        service.updateReminderFlags(1L, new NotificationFlagsCommand(
             false,
             false,
             true
@@ -94,14 +100,14 @@ class NotificationPreferenceServiceTest {
             .willAnswer(invocation -> invocation.getArgument(0));
         given(exerciseScheduleRepository.findByMemberIdAndDeletedAtIsNull(1L)).willReturn(List.of());
 
-        NotificationPreferenceService.NotificationPreferenceResult result = service.updateMealTimes(1L, List.of(
-            new NotificationPreferenceService.MealScheduleCommand(MealType.BREAKFAST, LocalTime.of(8, 0), false),
-            new NotificationPreferenceService.MealScheduleCommand(MealType.LUNCH, null, true),
-            new NotificationPreferenceService.MealScheduleCommand(MealType.DINNER, LocalTime.of(18, 0), false)
+        NotificationPreferenceResult result = service.updateMealTimes(1L, List.of(
+            new MealReminderCommand(MealType.BREAKFAST, LocalTime.of(8, 0), false),
+            new MealReminderCommand(MealType.LUNCH, null, true),
+            new MealReminderCommand(MealType.DINNER, LocalTime.of(18, 0), false)
         ));
 
         assertThat(result.mealSchedules())
-            .extracting(NotificationPreferenceService.MealScheduleResult::time)
+            .extracting(MealReminderResult::time)
             .containsExactly(LocalTime.of(8, 0), null, LocalTime.of(18, 0));
     }
 
@@ -115,10 +121,10 @@ class NotificationPreferenceServiceTest {
         given(exerciseScheduleRepository.save(any(ExerciseSchedule.class)))
             .willAnswer(invocation -> invocation.getArgument(0));
 
-        NotificationPreferenceService.ExerciseScheduleUpdateResult result = service.updateExerciseSchedules(1L, List.of(
-            new NotificationPreferenceService.ExerciseScheduleCommand(DayOfWeek.MONDAY, LocalTime.of(7, 30)),
-            new NotificationPreferenceService.ExerciseScheduleCommand(DayOfWeek.WEDNESDAY, LocalTime.of(20, 0)),
-            new NotificationPreferenceService.ExerciseScheduleCommand(DayOfWeek.FRIDAY, LocalTime.of(9, 0))
+        ExerciseReminderUpdateResult result = service.updateExerciseSchedules(1L, List.of(
+            new ExerciseReminderCommand(DayOfWeek.MONDAY, LocalTime.of(7, 30)),
+            new ExerciseReminderCommand(DayOfWeek.WEDNESDAY, LocalTime.of(20, 0)),
+            new ExerciseReminderCommand(DayOfWeek.FRIDAY, LocalTime.of(9, 0))
         ));
 
         assertThat(previous.isActive()).isFalse();
@@ -147,11 +153,11 @@ class NotificationPreferenceServiceTest {
             .willReturn(Optional.of(notificationSetting));
         given(exerciseScheduleRepository.findByMemberIdAndDeletedAtIsNull(1L)).willReturn(List.of());
 
-        NotificationPreferenceService.NotificationPreferenceResult result = service.getPreferences(1L);
+        NotificationPreferenceResult result = service.getPreferences(1L);
 
         assertThat(result.recordReminderEnabled()).isTrue();
         assertThat(result.mealSchedules())
-            .extracting(NotificationPreferenceService.MealScheduleResult::time)
+            .extracting(MealReminderResult::time)
             .containsExactly(null, LocalTime.of(12, 0), null);
     }
 
