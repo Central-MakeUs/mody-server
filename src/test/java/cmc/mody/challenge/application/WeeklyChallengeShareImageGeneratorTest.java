@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.awt.Color;
 import java.awt.Graphics2D;
+import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -46,13 +47,34 @@ class WeeklyChallengeShareImageGeneratorTest {
 
         BufferedImage image = ImageIO.read(new ByteArrayInputStream(bytes));
 
-        assertThat(image.getWidth()).isEqualTo(1206);
-        assertThat(image.getHeight()).isEqualTo(2622);
-        assertDominantColor(image.getRGB(100 * 3, 220 * 3), Color.RED);
-        Color background = new Color(image.getRGB(200 * 3, 115 * 3));
+        assertThat(image.getWidth()).isEqualTo(1608);
+        assertThat(image.getHeight()).isEqualTo(3496);
+        assertDominantColor(image.getRGB(100 * 4, 220 * 4), Color.RED);
+        Color background = new Color(image.getRGB(200 * 4, 115 * 4));
         assertThat(background.getRed()).isLessThan(30);
         assertThat(background.getGreen()).isLessThan(30);
         assertThat(background.getBlue()).isLessThan(30);
+    }
+
+    @Test
+    void calculateGridSizeStacksUpToFivePhotosInOneColumn() {
+        assertThat(generator.calculateGridSize(2)).isEqualTo(new WeeklyChallengeShareImageGenerator.GridSize(2, 1));
+        assertThat(generator.calculateGridSize(5)).isEqualTo(new WeeklyChallengeShareImageGenerator.GridSize(5, 1));
+        assertThat(generator.calculateGridSize(6)).isEqualTo(new WeeklyChallengeShareImageGenerator.GridSize(3, 2));
+        assertThat(generator.calculateGridSize(7)).isEqualTo(new WeeklyChallengeShareImageGenerator.GridSize(4, 2));
+    }
+
+    @Test
+    void tileBoundsGivesLastOddPhotoAFullRow() {
+        List<Rectangle> tiles = generator.tileBounds(7, generator.calculateGridSize(7));
+
+        Rectangle first = tiles.get(0);
+        Rectangle second = tiles.get(1);
+        Rectangle last = tiles.get(6);
+        assertThat(second.x).isEqualTo(first.x + first.width);
+        assertThat(last.x).isEqualTo(first.x);
+        assertThat(last.width).isEqualTo(first.width + second.width);
+        assertThat(last.y + last.height).isEqualTo(848 * 4);
     }
 
     @Test

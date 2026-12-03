@@ -429,6 +429,6 @@ public class WeeklyChallengeService {
     }
 
     private String shareImageKey(Long groupId, Long groupChallengeId) {
-        return "weekly-challenge-shares/v2/" + groupId + "/" + groupChallengeId + ".jpg";
+        return "weekly-challenge-shares/v3/" + groupId + "/" + groupChallengeId + ".jpg";
     }
 }
