@@ -46,7 +46,14 @@ public class StepRecord extends BaseEntity {
     @Column(nullable = false, length = 20)
     private StepSource stepSource;
 
-    public StepRecord(Long id, Long groupChallengeId, Long memberId, LocalDate recordedOn, int stepCount, StepSource stepSource) {
+    public StepRecord(
+        Long id,
+        Long groupChallengeId,
+        Long memberId,
+        LocalDate recordedOn,
+        int stepCount,
+        StepSource stepSource
+    ) {
         super(id);
         this.groupChallengeId = groupChallengeId;
         this.memberId = memberId;

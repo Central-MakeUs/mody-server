@@ -1,13 +1,18 @@
 package cmc.mody.challenge.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
+import static org.mockito.Mockito.times;
 
-import cmc.mody.challenge.application.GlobalWeeklyChallengeService.GlobalWeeklyChallengeCommand;
-import cmc.mody.challenge.application.GlobalWeeklyChallengeService.GlobalWeeklyChallengeCreateResult;
+import cmc.mody.challenge.application.dto.GlobalWeeklyChallengeCommand;
+import cmc.mody.challenge.application.dto.GlobalWeeklyChallengeCreateResult;
+import cmc.mody.challenge.application.dto.GlobalWeeklyChallengeResult;
+import cmc.mody.challenge.application.dto.GlobalWeeklyChallengeSyncResult;
 import cmc.mody.challenge.domain.Challenge;
 import cmc.mody.challenge.domain.ChallengeType;
 import cmc.mody.challenge.domain.GlobalWeeklyChallenge;
@@ -151,44 +156,41 @@ class GlobalWeeklyChallengeServiceTest {
         given(challengeRepository.save(any(Challenge.class))).willAnswer(invocation -> invocation.getArgument(0));
         given(idGenerator.nextId()).willReturn(300L, 400L);
 
-        GlobalWeeklyChallengeService.GlobalWeeklyChallengeSyncResult result = service.syncGroups(100L);
+        GlobalWeeklyChallengeSyncResult result = service.syncGroups(100L);
 
-        assertThat(result).isEqualTo(new GlobalWeeklyChallengeService.GlobalWeeklyChallengeSyncResult(100L, 1));
+        assertThat(result).isEqualTo(new GlobalWeeklyChallengeSyncResult(100L, 1));
         then(groupChallengeRepository).should().saveAll(argThat(instances ->
             StreamSupport.stream(instances.spliterator(), false).count() == 1
         ));
     }
 
     @Test
-    @DisplayName("새 그룹은 진행 중인 전역 주간 챌린지를 기존 그룹별 구조로 자동 연결한다.")
+    @DisplayName("새 그룹은 진행 중인 전역 주간 챌린지와 시작 전 챌린지를 모두 그룹별 구조로 자동 연결한다.")
     void initializeForNewGroup() {
         GlobalWeeklyChallengeService service = service();
         LocalDate today = LocalDate.now();
-        GlobalWeeklyChallenge globalWeeklyChallenge = new GlobalWeeklyChallenge(
-            100L,
-            200L,
-            today.minusDays(1),
-            today.plusDays(5)
-        );
-        Challenge sourceChallenge = new Challenge(200L, ChallengeType.PHOTO, "제목", "설명");
-        given(globalWeeklyChallengeRepository.findByStartsOnLessThanEqualAndEndsOnGreaterThanEqualAndDeletedAtIsNull(
-            today,
-            today
-        )).willReturn(List.of(globalWeeklyChallenge));
-        given(groupChallengeRepository.existsByGroupIdAndGlobalWeeklyChallengeIdAndDeletedAtIsNull(10L, 100L))
+        GlobalWeeklyChallenge inProgress = new GlobalWeeklyChallenge(100L, 200L, today.minusDays(1), today.plusDays(5));
+        GlobalWeeklyChallenge upcoming = new GlobalWeeklyChallenge(101L, 201L, today.plusDays(6), today.plusDays(12));
+        given(globalWeeklyChallengeRepository.findByEndsOnGreaterThanEqualAndDeletedAtIsNull(today))
+            .willReturn(List.of(inProgress, upcoming));
+        given(groupChallengeRepository.existsByGroupIdAndGlobalWeeklyChallengeIdAndDeletedAtIsNull(eq(10L), any()))
             .willReturn(false);
         given(challengeRepository.findByIdAndChallengeTypeAndDeletedAtIsNull(200L, ChallengeType.PHOTO))
-            .willReturn(Optional.of(sourceChallenge));
+            .willReturn(Optional.of(new Challenge(200L, ChallengeType.PHOTO, "이번 주", "설명")));
+        given(challengeRepository.findByIdAndChallengeTypeAndDeletedAtIsNull(201L, ChallengeType.PHOTO))
+            .willReturn(Optional.of(new Challenge(201L, ChallengeType.PHOTO, "다음 주", "설명")));
         given(challengeRepository.save(any(Challenge.class))).willAnswer(invocation -> invocation.getArgument(0));
-        given(idGenerator.nextId()).willReturn(300L, 400L);
+        given(idGenerator.nextId()).willReturn(300L, 400L, 301L, 401L);
 
         service.initializeForNewGroup(10L);
 
-        then(groupChallengeRepository).should().save(groupChallengeCaptor.capture());
-        GroupChallenge groupChallenge = groupChallengeCaptor.getValue();
-        assertThat(groupChallenge.getGroupId()).isEqualTo(10L);
-        assertThat(groupChallenge.getChallengeId()).isEqualTo(300L);
-        assertThat(groupChallenge.getGlobalWeeklyChallengeId()).isEqualTo(100L);
+        then(groupChallengeRepository).should(times(2)).save(groupChallengeCaptor.capture());
+        assertThat(groupChallengeCaptor.getAllValues())
+            .extracting(GroupChallenge::getGroupId, GroupChallenge::getGlobalWeeklyChallengeId, GroupChallenge::getStartsOn)
+            .containsExactly(
+                tuple(10L, 100L, today.minusDays(1)),
+                tuple(10L, 101L, today.plusDays(6))
+            );
     }
 
     @Test
@@ -232,7 +234,7 @@ class GlobalWeeklyChallengeServiceTest {
             .willReturn(List.of(firstDefinition, secondDefinition));
         given(groupChallengeRepository.countByGlobalWeeklyChallengeIdAndDeletedAtIsNull(100L)).willReturn(2L);
 
-        GlobalWeeklyChallengeService.GlobalWeeklyChallengeResult result = service.update(
+        GlobalWeeklyChallengeResult result = service.update(
             100L,
             new GlobalWeeklyChallengeCommand("새 제목", "새 설명", startsOn, endsOn)
         );

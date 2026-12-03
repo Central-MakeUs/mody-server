@@ -1,5 +1,6 @@
 package cmc.mody.admin.presentation;
 
+import cmc.mody.admin.application.dto.AdminAnnouncementSendCommand;
 import cmc.mody.admin.application.AdminAnnouncementService;
 import cmc.mody.admin.application.AdminSessionService;
 import cmc.mody.admin.domain.AdminAccount;
@@ -44,8 +45,9 @@ public class AdminAnnouncementController {
         @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
         @RequestBody SendRequest request, HttpServletRequest servletRequest) {
         access.validate(key);
-        return ApiResponse.ok(announcements.send(request.target(), request.title(), request.content(),
-            Boolean.TRUE.equals(request.allowQuietHours()), idempotencyKey, actor(servletRequest)));
+        return ApiResponse.ok(announcements.send(new AdminAnnouncementSendCommand(request.target(),
+            request.title(), request.content(), Boolean.TRUE.equals(request.allowQuietHours()), idempotencyKey),
+            actor(servletRequest)));
     }
 
     private String actor(HttpServletRequest request) {

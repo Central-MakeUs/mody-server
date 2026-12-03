@@ -1,5 +1,6 @@
 package cmc.mody.admin.application;
 
+import cmc.mody.admin.application.dto.AdminMemberSearch;
 import cmc.mody.common.image.PhotoUrlResolver;
 import cmc.mody.common.api.exception.GeneralException;
 import cmc.mody.common.api.status.ErrorStatus;
@@ -42,12 +43,12 @@ public class AdminMemberService {
     private final PhotoUrlResolver photos;
     private final AdminMemberProfiles profiles;
 
-    public Page list(String keyword, String state, String loginType, String cursor, int size) {
+    public Page list(AdminMemberSearch search, String cursor, int size) {
         if (size < 1 || size > 100) {
             throw new GeneralException(ErrorStatus.BAD_REQUEST);
         }
         var params = new MapSqlParameterSource().addValue("limit", size + 1);
-        StringBuilder where = filters(keyword, state, loginType, params);
+        StringBuilder where = filters(search, params);
         if (StringUtils.hasText(cursor)) {
             Cursor decoded = decode(cursor);
             where.append(" AND (m.created_at < :cursorAt OR (m.created_at = :cursorAt AND m.id < :cursorId))");
@@ -93,6 +94,17 @@ public class AdminMemberService {
 
     public Detail detail(long memberId) {
         var id = new MapSqlParameterSource("id", memberId);
+        Detail base = getBaseDetail(id);
+        Integer sessions = jdbc.queryForObject("""
+            SELECT COUNT(*) FROM refresh_token WHERE member_id = :id AND status = 'ACTIVE' AND deleted_at IS NULL
+            """, id, Integer.class);
+        return new Detail(base.id(), base.nickname(), base.profileImageUrl(), base.birthDate(),
+            base.targetWeightKg(), base.healthConnection(), base.groupOnboardingCompleted(), base.createdAt(),
+            base.deletedAt(), base.active(), findLogins(id), findGroups(id), countActivities(id), findDevices(id),
+            findRecentRecords(id), sessions == null ? 0 : sessions);
+    }
+
+    private Detail getBaseDetail(MapSqlParameterSource id) {
         List<Detail> found = jdbc.query("""
             SELECT m.id, m.nickname, m.profile_image_key, m.birth_date, m.target_weight_kg,
                 m.health_connection_status, m.group_onboarding_completed, m.created_at, m.deleted_at, m.status
@@ -106,13 +118,19 @@ public class AdminMemberService {
         if (found.isEmpty()) {
             throw new GeneralException(ErrorStatus.MEMBER_NOT_FOUND);
         }
-        Detail base = found.getFirst();
-        List<Login> logins = jdbc.query("""
+        return found.getFirst();
+    }
+
+    private List<Login> findLogins(MapSqlParameterSource id) {
+        return jdbc.query("""
             SELECT login_type, created_at, status, deleted_at FROM social_account
             WHERE member_id = :id ORDER BY created_at
             """, id, (rs, n) -> new Login(rs.getString("login_type"), time(rs, "created_at"),
             "ACTIVE".equals(rs.getString("status")) && rs.getTimestamp("deleted_at") == null));
-        List<Group> groups = jdbc.query("""
+    }
+
+    private List<Group> findGroups(MapSqlParameterSource id) {
+        return jdbc.query("""
             SELECT g.id, g.name, gm.group_member_status, gm.display_nickname, gm.joined_at, gm.left_at,
                 g.status AS group_status, g.deleted_at AS group_deleted_at
             FROM group_member gm JOIN mody_group g ON g.id = gm.group_id
@@ -122,7 +140,10 @@ public class AdminMemberService {
             rs.getString("group_member_status"), rs.getString("display_nickname"), time(rs, "joined_at"),
             time(rs, "left_at"),
             "ACTIVE".equals(rs.getString("group_status")) && rs.getTimestamp("group_deleted_at") == null));
-        Counts counts = jdbc.queryForObject("""
+    }
+
+    private Counts countActivities(MapSqlParameterSource id) {
+        return jdbc.queryForObject("""
             SELECT
                 (SELECT COUNT(*) FROM activity_record r WHERE r.member_id = :id AND r.record_type = 'MEAL'
                     AND r.status = 'ACTIVE' AND r.deleted_at IS NULL) AS meals,
@@ -146,63 +167,77 @@ public class AdminMemberService {
             """, id, (rs, n) -> new Counts(rs.getLong("meals"), rs.getLong("exercises"), rs.getLong("proofs"),
             rs.getLong("comments"), rs.getLong("step_days"), rs.getLong("steps"), rs.getLong("reports_made"),
             rs.getLong("reports_received"), time(rs, "last_record_at")));
-        List<Device> devices = jdbc.query("""
+    }
+
+    private List<Device> findDevices(MapSqlParameterSource id) {
+        return jdbc.query("""
             SELECT platform, enabled, last_seen_at FROM member_push_token
             WHERE member_id = :id AND status = 'ACTIVE' AND deleted_at IS NULL
             ORDER BY last_seen_at DESC
             """, id, (rs, n) -> new Device(rs.getString("platform"), rs.getBoolean("enabled"),
             time(rs, "last_seen_at")));
-        List<Record> records = jdbc.query("""
+    }
+
+    private List<Record> findRecentRecords(MapSqlParameterSource id) {
+        return jdbc.query("""
             SELECT r.id, r.record_type, r.menu, r.exercise_name, r.image_key, r.uploaded_at
             FROM activity_record r WHERE r.member_id = :id AND r.status = 'ACTIVE' AND r.deleted_at IS NULL
             ORDER BY r.uploaded_at DESC, r.id DESC LIMIT 12
             """, id, (rs, n) -> new Record(Long.toString(rs.getLong("id")), rs.getString("record_type"),
             "MEAL".equals(rs.getString("record_type")) ? rs.getString("menu") : rs.getString("exercise_name"),
             photos.display(rs.getString("image_key")), time(rs, "uploaded_at")));
-        Integer sessions = jdbc.queryForObject("""
-            SELECT COUNT(*) FROM refresh_token WHERE member_id = :id AND status = 'ACTIVE' AND deleted_at IS NULL
-            """, id, Integer.class);
-        return new Detail(base.id(), base.nickname(), base.profileImageUrl(), base.birthDate(),
-            base.targetWeightKg(), base.healthConnection(), base.groupOnboardingCompleted(), base.createdAt(),
-            base.deletedAt(), base.active(), logins, groups, counts, devices, records,
-            sessions == null ? 0 : sessions);
     }
 
-    private StringBuilder filters(String keyword, String state, String loginType, MapSqlParameterSource params) {
+    private StringBuilder filters(AdminMemberSearch search, MapSqlParameterSource params) {
+        StringBuilder where = new StringBuilder(" WHERE 1 = 1");
+        appendStateCondition(where, search.state());
+        appendLoginTypeCondition(where, search.loginType(), params);
+        appendKeywordCondition(where, search.keyword(), params);
+        return where;
+    }
+
+    private static void appendStateCondition(StringBuilder where, String state) {
         String normalizedState = StringUtils.hasText(state) ? state.trim().toUpperCase(Locale.ROOT) : "ALL";
         if (!STATES.contains(normalizedState)) {
             throw new GeneralException(ErrorStatus.BAD_REQUEST);
         }
-        StringBuilder where = new StringBuilder(" WHERE 1 = 1");
         if ("ACTIVE".equals(normalizedState)) {
             where.append(" AND ").append(ACTIVE);
         } else if ("WITHDRAWN".equals(normalizedState)) {
             where.append(" AND NOT (").append(ACTIVE).append(")");
         }
-        if (StringUtils.hasText(loginType)) {
-            String normalized = loginType.trim().toUpperCase(Locale.ROOT);
-            if (!LOGIN_TYPES.contains(normalized)) {
-                throw new GeneralException(ErrorStatus.BAD_REQUEST);
-            }
-            where.append(" AND EXISTS (SELECT 1 FROM social_account sa WHERE sa.member_id = m.id"
-                + " AND sa.login_type = :loginType)");
-            params.addValue("loginType", normalized);
+    }
+
+    private static void appendLoginTypeCondition(StringBuilder where, String loginType,
+        MapSqlParameterSource params) {
+        if (!StringUtils.hasText(loginType)) {
+            return;
         }
-        if (StringUtils.hasText(keyword)) {
-            String trimmed = keyword.trim();
-            if (trimmed.length() > 100) {
-                throw new GeneralException(ErrorStatus.BAD_REQUEST);
-            }
-            params.addValue("search", "%" + trimmed.replace("!", "!!").replace("%", "!%")
-                .replace("_", "!_") + "%");
-            if (trimmed.chars().allMatch(Character::isDigit) && trimmed.length() <= 18) {
-                where.append(" AND (m.id = :memberId OR m.nickname LIKE :search ESCAPE '!')");
-                params.addValue("memberId", Long.parseLong(trimmed));
-            } else {
-                where.append(" AND m.nickname LIKE :search ESCAPE '!'");
-            }
+        String normalized = loginType.trim().toUpperCase(Locale.ROOT);
+        if (!LOGIN_TYPES.contains(normalized)) {
+            throw new GeneralException(ErrorStatus.BAD_REQUEST);
         }
-        return where;
+        where.append(" AND EXISTS (SELECT 1 FROM social_account sa WHERE sa.member_id = m.id"
+            + " AND sa.login_type = :loginType)");
+        params.addValue("loginType", normalized);
+    }
+
+    private static void appendKeywordCondition(StringBuilder where, String keyword, MapSqlParameterSource params) {
+        if (!StringUtils.hasText(keyword)) {
+            return;
+        }
+        String trimmed = keyword.trim();
+        if (trimmed.length() > 100) {
+            throw new GeneralException(ErrorStatus.BAD_REQUEST);
+        }
+        params.addValue("search", "%" + trimmed.replace("!", "!!").replace("%", "!%")
+            .replace("_", "!_") + "%");
+        if (trimmed.chars().allMatch(Character::isDigit) && trimmed.length() <= 18) {
+            where.append(" AND (m.id = :memberId OR m.nickname LIKE :search ESCAPE '!')");
+            params.addValue("memberId", Long.parseLong(trimmed));
+        } else {
+            where.append(" AND m.nickname LIKE :search ESCAPE '!'");
+        }
     }
 
     private List<Item> withLoginTypes(List<Item> items) {

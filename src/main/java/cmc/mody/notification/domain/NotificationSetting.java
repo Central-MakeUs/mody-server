@@ -68,18 +68,17 @@ public class NotificationSetting extends BaseEntity {
         this.exerciseTime = exerciseTime;
     }
 
-    public void updateMealAndExercise(
+    public void updateMealReminder(
         boolean mealReminderEnabled,
         LocalTime breakfastTime,
         LocalTime lunchTime,
-        LocalTime dinnerTime,
-        boolean exerciseReminderEnabled,
-        LocalTime exerciseTime
+        LocalTime dinnerTime
     ) {
         this.mealReminderEnabled = mealReminderEnabled;
-        this.breakfastTime = breakfastTime;
-        this.lunchTime = lunchTime;
-        this.dinnerTime = dinnerTime;
+        updateMealTimes(breakfastTime, lunchTime, dinnerTime);
+    }
+
+    public void updateExerciseReminder(boolean exerciseReminderEnabled, LocalTime exerciseTime) {
         this.exerciseReminderEnabled = exerciseReminderEnabled;
         this.exerciseTime = exerciseTime;
     }

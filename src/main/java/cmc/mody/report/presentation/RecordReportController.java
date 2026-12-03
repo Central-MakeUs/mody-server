@@ -1,5 +1,7 @@
 package cmc.mody.report.presentation;
 
+import cmc.mody.report.application.dto.CommentReportResult;
+import cmc.mody.report.application.dto.RecordReportResult;
 import cmc.mody.auth.presentation.support.CurrentMember;
 import cmc.mody.common.api.ApiResponse;
 import cmc.mody.report.application.CommentReportService;
@@ -27,7 +29,7 @@ public class RecordReportController {
         @PathVariable Long groupId,
         @PathVariable Long recordId
     ) {
-        RecordReportService.RecordReportResult result = recordReportService.reportRecord(memberId, groupId, recordId);
+        RecordReportResult result = recordReportService.reportRecord(memberId, groupId, recordId);
         return ApiResponse.created(RecordReportResponse.from(result));
     }
 
@@ -39,7 +41,7 @@ public class RecordReportController {
         @PathVariable Long recordId,
         @PathVariable Long commentId
     ) {
-        CommentReportService.CommentReportResult result = commentReportService.reportComment(
+        CommentReportResult result = commentReportService.reportComment(
             memberId,
             groupId,
             recordId,
@@ -49,13 +51,13 @@ public class RecordReportController {
     }
 
     public record CommentReportResponse(Long reportId, Long commentId) {
-        public static CommentReportResponse from(CommentReportService.CommentReportResult result) {
+        public static CommentReportResponse from(CommentReportResult result) {
             return new CommentReportResponse(result.reportId(), result.commentId());
         }
     }
 
     public record RecordReportResponse(Long reportId, Long recordId) {
-        public static RecordReportResponse from(RecordReportService.RecordReportResult result) {
+        public static RecordReportResponse from(RecordReportResult result) {
             return new RecordReportResponse(result.reportId(), result.recordId());
         }
     }

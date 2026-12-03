@@ -1,5 +1,6 @@
 package cmc.mody.report.application;
 
+import cmc.mody.report.application.dto.RecordReportResult;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -90,7 +91,7 @@ class RecordReportServiceTest {
         given(recordReportRepository.save(any(RecordReport.class)))
             .willAnswer(invocation -> invocation.getArgument(0));
 
-        RecordReportService.RecordReportResult result = service.reportRecord(1L, 10L, 100L);
+        RecordReportResult result = service.reportRecord(1L, 10L, 100L);
 
         assertThat(result.reportId()).isEqualTo(300L);
         assertThat(result.recordId()).isEqualTo(100L);
@@ -122,7 +123,7 @@ class RecordReportServiceTest {
         given(recordReportRepository.findByReporterMemberIdAndRecordIdAndDeletedAtIsNull(1L, 100L))
             .willReturn(Optional.of(new RecordReport(300L, 1L, 100L)));
 
-        RecordReportService.RecordReportResult result = service.reportRecord(1L, 10L, 100L);
+        RecordReportResult result = service.reportRecord(1L, 10L, 100L);
 
         assertThat(result.reportId()).isEqualTo(300L);
         assertThat(result.recordId()).isEqualTo(100L);
@@ -152,10 +153,12 @@ class RecordReportServiceTest {
         return new RecordReportService(
             idGenerator,
             memberRepository,
-            modyGroupRepository,
-            groupMemberRepository,
-            activityRecordRepository,
-            activityRecordGroupRepository,
+            new ReportTargetValidator(
+                modyGroupRepository,
+                groupMemberRepository,
+                activityRecordRepository,
+                activityRecordGroupRepository
+            ),
             recordReportRepository,
             events
         );

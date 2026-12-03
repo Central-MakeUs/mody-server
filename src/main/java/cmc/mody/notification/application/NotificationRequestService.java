@@ -1,5 +1,8 @@
 package cmc.mody.notification.application;
 
+import cmc.mody.notification.application.dto.BuddyNudgeNotificationCommand;
+import cmc.mody.notification.application.dto.BuddyRecordCreatedNotificationCommand;
+import cmc.mody.notification.application.dto.CommentCreatedNotificationCommand;
 import cmc.mody.notification.application.event.NotificationRequestedEvent;
 import cmc.mody.notification.domain.NotificationType;
 import cmc.mody.notification.infrastructure.repository.NotificationRepository;
@@ -47,17 +50,19 @@ public class NotificationRequestService {
         eventPublisher.publishEvent(event);
     }
 
-    public void requestCommentCreated(Long recordId, Long commentId, Long commenterMemberId, String nickname) {
+    /** groupId는 댓글이 작성된 그룹이다. 알림을 누르면 그 그룹의 기록 상세로 이동한다(#305). */
+    public void requestCommentCreated(CommentCreatedNotificationCommand command) {
         request(NotificationRequestedEvent.immediate(
             NotificationType.COMMENT_CREATED,
             Map.of(
-                "recordId", recordId,
-                "commentId", commentId,
-                "commenterMemberId", commenterMemberId,
-                "nickname", nickname
+                "recordId", command.recordId(),
+                "groupId", command.groupId(),
+                "commentId", command.commentId(),
+                "commenterMemberId", command.commenterMemberId(),
+                "nickname", command.nickname()
             ),
             "RECORD",
-            recordId
+            command.recordId()
         ));
     }
 
@@ -115,24 +120,18 @@ public class NotificationRequestService {
         ));
     }
 
-    public void requestBuddyNudge(
-        Long groupId,
-        Long senderMemberId,
-        String senderNickname,
-        Long receiverMemberId,
-        String date
-    ) {
+    public void requestBuddyNudge(BuddyNudgeNotificationCommand command) {
         request(NotificationRequestedEvent.immediate(
             NotificationType.BUDDY_NUDGE,
             Map.of(
-                "groupId", groupId,
-                "senderMemberId", senderMemberId,
-                "nickname", senderNickname,
-                "receiverMemberId", receiverMemberId,
-                "date", date
+                "groupId", command.groupId(),
+                "senderMemberId", command.senderMemberId(),
+                "nickname", command.senderNickname(),
+                "receiverMemberId", command.receiverMemberId(),
+                "date", command.date()
             ),
             "GROUP",
-            groupId
+            command.groupId()
         ));
     }
 
@@ -168,31 +167,30 @@ public class NotificationRequestService {
         ));
     }
 
-    public void requestBuddyRecordCreated(
-        NotificationType type,
-        Long groupId,
-        Long recordId,
-        Long writerMemberId,
-        String nickname
-    ) {
-        if (!buddyRecordProperties.isEnabled()
-            || buddyRecordProperties.isQuietTime(LocalTime.now(clock.withZone(KST)))) {
+    public void requestBuddyRecordCreated(BuddyRecordCreatedNotificationCommand command) {
+        if (isBuddyRecordNotificationMuted()) {
             return;
         }
         request(NotificationRequestedEvent.immediate(
-            type,
+            command.type(),
             Map.of(
-                "groupId", groupId,
-                "recordId", recordId,
-                "writerMemberId", writerMemberId,
-                "nickname", nickname
+                "groupId", command.groupId(),
+                "recordId", command.recordId(),
+                "writerMemberId", command.writerMemberId(),
+                "nickname", command.nickname()
             ),
             "RECORD",
-            recordId
+            command.recordId()
         ));
     }
 
     public void cancelBuddyRecordCreated(Long recordId) {
         notificationRepository.deleteByRecord(recordId, BUDDY_RECORD_TYPES, LocalDateTime.now(clock));
+    }
+
+    /** 버디 기록 알림이 꺼져 있거나 KST 방해 금지 시간이면 보내지 않는다. */
+    private boolean isBuddyRecordNotificationMuted() {
+        return !buddyRecordProperties.isEnabled()
+            || buddyRecordProperties.isQuietTime(LocalTime.now(clock.withZone(KST)));
     }
 }

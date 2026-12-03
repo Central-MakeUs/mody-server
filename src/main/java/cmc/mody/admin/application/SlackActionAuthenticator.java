@@ -49,7 +49,8 @@ public class SlackActionAuthenticator {
             || !SLACK_USER_ID.matcher(user).matches() || !fresh(timestamp)) {
             throw new GeneralException(ErrorStatus.UNAUTHORIZED);
         }
-        String expected = sign(secret, timestamp, request.getMethod(), request.getRequestURI(), user);
+        SignedRequest signed = new SignedRequest(timestamp, request.getMethod(), request.getRequestURI(), user);
+        String expected = sign(secret, signed);
         if (!MessageDigest.isEqual(expected.getBytes(StandardCharsets.UTF_8),
             signature.getBytes(StandardCharsets.UTF_8))) {
             throw new GeneralException(ErrorStatus.UNAUTHORIZED);
@@ -72,14 +73,18 @@ public class SlackActionAuthenticator {
     }
 
     /** 봇(`src/report-actions.js`)과 같은 서명 문자열을 만든다. */
-    public static String sign(byte[] secret, String timestamp, String method, String path, String slackUserId) {
+    public static String sign(byte[] secret, SignedRequest request) {
         try {
             Mac mac = Mac.getInstance("HmacSHA256");
             mac.init(new SecretKeySpec(secret, "HmacSHA256"));
-            String base = String.join(":", "v1", timestamp, method, path, slackUserId);
+            String base = String.join(":", "v1", request.timestamp(), request.method(), request.path(),
+                request.slackUserId());
             return "v1=" + HexFormat.of().formatHex(mac.doFinal(base.getBytes(StandardCharsets.UTF_8)));
         } catch (GeneralSecurityException exception) {
             throw new IllegalStateException(exception);
         }
     }
+
+    /** 서명 대상. 봇과 같은 순서로 `v1:timestamp:method:path:slackUserId`를 만든다. */
+    public record SignedRequest(String timestamp, String method, String path, String slackUserId) { }
 }

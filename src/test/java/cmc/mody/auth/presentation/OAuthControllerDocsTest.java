@@ -89,7 +89,7 @@ class OAuthControllerDocsTest {
     @Test
     void callback() throws Exception {
         given(oAuthService.loginByAuthorizationCode(LoginType.KAKAO, "authorization-code"))
-            .willReturn(TokenDto.of(1L, "access-token", "refresh-token", true, true, true));
+            .willReturn(new TokenDto(1L, "access-token", "refresh-token", true, true, true));
 
         mockMvc.perform(get("/api/v1/oauth/{loginType}/callback", "kakao")
                 .queryParam("code", "authorization-code"))
@@ -129,7 +129,7 @@ class OAuthControllerDocsTest {
     @Test
     void callbackByFormPost() throws Exception {
         given(oAuthService.loginByAuthorizationCode(LoginType.APPLE, "authorization-code"))
-            .willReturn(TokenDto.of(1L, "access-token", "refresh-token", true, true, true));
+            .willReturn(new TokenDto(1L, "access-token", "refresh-token", true, true, true));
 
         mockMvc.perform(post("/api/v1/oauth/{loginType}/callback", "apple")
                 .queryParam("code", "authorization-code"))
@@ -168,7 +168,7 @@ class OAuthControllerDocsTest {
     @Test
     void clientLogin() throws Exception {
         given(oAuthService.loginByProviderToken(LoginType.KAKAO, "provider-access-token"))
-            .willReturn(TokenDto.of(1L, "access-token", "refresh-token", false));
+            .willReturn(new TokenDto(1L, "access-token", "refresh-token", false, false, false));
 
         mockMvc.perform(get("/api/v1/oauth/client/{loginType}", "kakao")
                 .queryParam("accessToken", "provider-access-token"))
@@ -208,7 +208,7 @@ class OAuthControllerDocsTest {
     @Test
     void clientDemoLogin() throws Exception {
         given(oAuthService.loginByProviderToken(LoginType.ANDROIDTEST, null))
-            .willReturn(TokenDto.of(10L, "access-token", "refresh-token", false, false, false));
+            .willReturn(new TokenDto(10L, "access-token", "refresh-token", false, false, false));
 
         mockMvc.perform(get("/api/v1/oauth/client/{loginType}", "ANDROIDTEST"))
             .andExpect(status().isOk())

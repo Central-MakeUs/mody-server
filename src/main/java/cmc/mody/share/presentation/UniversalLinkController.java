@@ -71,6 +71,83 @@ public class UniversalLinkController {
         return new StoreDestination(appStoreUrl, "App Store로 이동", "앱이 설치되어 있지 않다면 App Store로 이동합니다.");
     }
 
+    /** 앱이 있으면 유니버설 링크로 열리고, 없으면 잠시 뒤 스토어로 보낸다. */
+    private static final String INVITE_PAGE_TEMPLATE = """
+        <!doctype html>
+        <html lang="ko">
+        <head>
+          <meta charset="utf-8">
+          <meta name="viewport" content="width=device-width, initial-scale=1">
+          <meta http-equiv="refresh" content="1;url=%s">
+          <title>Mody 초대</title>
+          <style>
+            body {
+              margin: 0;
+              min-height: 100vh;
+              display: flex;
+              align-items: center;
+              justify-content: center;
+              font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+              color: #222;
+              background: #f7f7f8;
+            }
+            main {
+              width: min(420px, calc(100%% - 40px));
+              text-align: center;
+            }
+            h1 {
+              margin: 0 0 12px;
+              font-size: 24px;
+              line-height: 1.35;
+            }
+            p {
+              margin: 0;
+              color: #666;
+              line-height: 1.55;
+            }
+            .code-label {
+              margin-top: 28px;
+              color: #888;
+              font-size: 13px;
+            }
+            .code {
+              margin-top: 6px;
+              color: #222;
+              font-size: 28px;
+              font-weight: 700;
+              letter-spacing: 2px;
+            }
+            a {
+              display: inline-flex;
+              align-items: center;
+              justify-content: center;
+              margin-top: 32px;
+              width: 100%%;
+              min-height: 52px;
+              border-radius: 8px;
+              background: #222;
+              color: #fff;
+              font-weight: 700;
+              text-decoration: none;
+            }
+          </style>
+          <script>
+            window.setTimeout(function () {
+              window.location.replace("%s");
+            }, 300);
+          </script>
+        </head>
+        <body>
+          <main>
+            <h1>모디 초대를 확인하고 있어요</h1>
+            <p>%s</p>
+            %s
+            <a href="%s">%s</a>
+          </main>
+        </body>
+        </html>
+        """;
+
     private String invitePage(String code, StoreDestination destination) {
         String escapedStoreUrl = HtmlUtils.htmlEscape(destination.url());
         String escapedStoreButtonLabel = HtmlUtils.htmlEscape(destination.buttonLabel());
@@ -85,81 +162,7 @@ public class UniversalLinkController {
                 <p class="code">%s</p>
                 """.formatted(escapedCode);
 
-        return """
-            <!doctype html>
-            <html lang="ko">
-            <head>
-              <meta charset="utf-8">
-              <meta name="viewport" content="width=device-width, initial-scale=1">
-              <meta http-equiv="refresh" content="1;url=%s">
-              <title>Mody 초대</title>
-              <style>
-                body {
-                  margin: 0;
-                  min-height: 100vh;
-                  display: flex;
-                  align-items: center;
-                  justify-content: center;
-                  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-                  color: #222;
-                  background: #f7f7f8;
-                }
-                main {
-                  width: min(420px, calc(100%% - 40px));
-                  text-align: center;
-                }
-                h1 {
-                  margin: 0 0 12px;
-                  font-size: 24px;
-                  line-height: 1.35;
-                }
-                p {
-                  margin: 0;
-                  color: #666;
-                  line-height: 1.55;
-                }
-                .code-label {
-                  margin-top: 28px;
-                  color: #888;
-                  font-size: 13px;
-                }
-                .code {
-                  margin-top: 6px;
-                  color: #222;
-                  font-size: 28px;
-                  font-weight: 700;
-                  letter-spacing: 2px;
-                }
-                a {
-                  display: inline-flex;
-                  align-items: center;
-                  justify-content: center;
-                  margin-top: 32px;
-                  width: 100%%;
-                  min-height: 52px;
-                  border-radius: 8px;
-                  background: #222;
-                  color: #fff;
-                  font-weight: 700;
-                  text-decoration: none;
-                }
-              </style>
-              <script>
-                window.setTimeout(function () {
-                  window.location.replace("%s");
-                }, 300);
-              </script>
-            </head>
-            <body>
-              <main>
-                <h1>모디 초대를 확인하고 있어요</h1>
-                <p>%s</p>
-                %s
-                <a href="%s">%s</a>
-              </main>
-            </body>
-            </html>
-            """.formatted(
+        return INVITE_PAGE_TEMPLATE.formatted(
             escapedStoreUrl,
             escapedStoreUrl,
             escapedDescription,

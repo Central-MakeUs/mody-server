@@ -1,5 +1,7 @@
 package cmc.mody.notification.application;
 
+import cmc.mody.notification.application.dto.UnreadExistsResult;
+import cmc.mody.notification.application.dto.NotificationListResult;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -14,6 +16,7 @@ import cmc.mody.notification.domain.Notification;
 import cmc.mody.notification.domain.NotificationStatus;
 import cmc.mody.notification.domain.NotificationType;
 import cmc.mody.notification.infrastructure.repository.NotificationRepository;
+import java.time.LocalDateTime;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
@@ -45,25 +48,28 @@ class NotificationServiceTest {
                     1L,
                     NotificationType.COMMENT,
                     "새 댓글",
-                    "친구가 기록에 댓글을 남겼어요."
+                    "친구가 기록에 댓글을 남겼어요.",
+                    LocalDateTime.now()
                 ),
                 new Notification(
                     11L,
                     1L,
                     NotificationType.CHALLENGE,
                     "챌린지",
-                    "이번주 챌린지를 완료했어요."
+                    "이번주 챌린지를 완료했어요.",
+                    LocalDateTime.now()
                 ),
                 new Notification(
                     10L,
                     1L,
                     NotificationType.COMMENT,
                     "새 댓글",
-                    "친구가 기록에 댓글을 남겼어요."
+                    "친구가 기록에 댓글을 남겼어요.",
+                    LocalDateTime.now()
                 )
             ));
 
-        NotificationService.NotificationListResult result = service.getNotifications(1L, null, 2, false);
+        NotificationListResult result = service.getNotifications(1L, null, 2, false);
 
         assertThat(result.notifications()).hasSize(2);
         assertThat(result.notifications().get(0).notificationId()).isEqualTo(12L);
@@ -103,7 +109,7 @@ class NotificationServiceTest {
         given(memberRepository.findById(1L)).willReturn(Optional.of(member()));
         given(notificationRepository.existsUnreadByReceiverMemberId(1L)).willReturn(true);
 
-        NotificationService.UnreadExistsResult result = service.hasUnreadNotification(1L);
+        UnreadExistsResult result = service.hasUnreadNotification(1L);
 
         assertThat(result.hasUnread()).isTrue();
     }
@@ -117,7 +123,8 @@ class NotificationServiceTest {
                 1L,
                 NotificationType.COMMENT,
                 "새 댓글",
-                "친구가 기록에 댓글을 남겼어요."
+                "친구가 기록에 댓글을 남겼어요.",
+                LocalDateTime.now()
         );
         given(memberRepository.findById(1L)).willReturn(Optional.of(member()));
         given(notificationRepository.findByIdAndDeletedAtIsNull(10L)).willReturn(Optional.of(notification));
@@ -137,7 +144,8 @@ class NotificationServiceTest {
             2L,
             NotificationType.COMMENT,
             "새 댓글",
-            "친구가 기록에 댓글을 남겼어요."
+            "친구가 기록에 댓글을 남겼어요.",
+            LocalDateTime.now()
         );
         given(memberRepository.findById(1L)).willReturn(Optional.of(member()));
         given(notificationRepository.findByIdAndDeletedAtIsNull(10L)).willReturn(Optional.of(notification));

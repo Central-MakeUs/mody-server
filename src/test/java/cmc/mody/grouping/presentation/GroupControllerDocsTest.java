@@ -1,5 +1,6 @@
 package cmc.mody.grouping.presentation;
 
+import cmc.mody.grouping.application.dto.GroupCodeResult;
 import static cmc.mody.docs.ApiDocumentDescriptions.AUTHENTICATED_API;
 import static cmc.mody.docs.ApiDocumentDescriptions.GROUP_ACCESS_RULES;
 import static cmc.mody.docs.ApiDocumentUtils.commonResponseFields;
@@ -22,14 +23,14 @@ import cmc.mody.common.api.exception.GeneralException;
 import cmc.mody.common.api.status.ErrorStatus;
 import cmc.mody.common.config.WebConfig;
 import cmc.mody.grouping.application.GroupService;
-import cmc.mody.grouping.application.GroupService.GroupCreateCommand;
-import cmc.mody.grouping.application.GroupService.GroupCreateResult;
-import cmc.mody.grouping.application.GroupService.GroupJoinCommand;
-import cmc.mody.grouping.application.GroupService.GroupJoinResult;
-import cmc.mody.grouping.application.GroupService.GroupListResult;
-import cmc.mody.grouping.application.GroupService.GroupMemberListResult;
-import cmc.mody.grouping.application.GroupService.GroupMemberResult;
-import cmc.mody.grouping.application.GroupService.GroupSummaryResult;
+import cmc.mody.grouping.application.dto.GroupCreateCommand;
+import cmc.mody.grouping.application.dto.GroupCreateResult;
+import cmc.mody.grouping.application.dto.GroupJoinCommand;
+import cmc.mody.grouping.application.dto.GroupJoinResult;
+import cmc.mody.grouping.application.dto.GroupListResult;
+import cmc.mody.grouping.application.dto.GroupMemberListResult;
+import cmc.mody.grouping.application.dto.GroupMemberResult;
+import cmc.mody.grouping.application.dto.GroupSummaryResult;
 import com.epages.restdocs.apispec.ResourceSnippetParameters;
 import java.util.List;
 import java.util.function.Supplier;
@@ -97,7 +98,7 @@ class GroupControllerDocsTest {
     @Test
     void generateGroupCode() throws Exception {
         given(tokenProvider.getMemberIdByAccessToken("access-token")).willReturn(1L);
-        given(groupService.generateCode(1L)).willReturn(new GroupService.GroupCodeResult("ABCD2345"));
+        given(groupService.generateCode(1L)).willReturn(new GroupCodeResult("ABCD2345"));
 
         mockMvc.perform(get("/api/v1/groups/code")
                 .header("Authorization", "Bearer access-token"))

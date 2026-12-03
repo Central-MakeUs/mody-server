@@ -39,10 +39,7 @@ public class OAuthService {
         refreshTokenService.replace(result.memberId(), token.refreshToken());
         log.info("login memberId={} loginType={} personalInfoCompleted={} mainAccessible={}",
             result.memberId(), profile.loginType(), result.personalInfoCompleted(), result.mainAccessible());
-        return TokenDto.of(
-            result.memberId(),
-            token.accessToken(),
-            token.refreshToken(),
+        return token.withEntryState(
             result.personalInfoCompleted(),
             result.mainAccessible(),
             result.groupOnboardingCompleted()

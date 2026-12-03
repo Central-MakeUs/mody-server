@@ -1,5 +1,15 @@
 package cmc.mody.mypage.application;
 
+import cmc.mody.notification.application.dto.ExerciseReminderUpdateResult;
+import cmc.mody.notification.application.dto.NotificationPreferenceResult;
+import cmc.mody.auth.domain.RefreshToken;
+import cmc.mody.auth.infrastructure.repository.RefreshTokenRepository;
+import cmc.mody.challenge.domain.ChallengeProof;
+import cmc.mody.challenge.domain.GroupChallenge;
+import cmc.mody.challenge.domain.StepRecord;
+import cmc.mody.challenge.infrastructure.repository.ChallengeProofRepository;
+import cmc.mody.challenge.infrastructure.repository.GroupChallengeRepository;
+import cmc.mody.challenge.infrastructure.repository.StepRecordRepository;
 import cmc.mody.common.api.exception.GeneralException;
 import cmc.mody.common.api.status.ErrorStatus;
 import cmc.mody.common.id.IdGenerator;
@@ -9,23 +19,28 @@ import cmc.mody.grouping.domain.GroupMemberStatus;
 import cmc.mody.grouping.domain.ModyGroup;
 import cmc.mody.grouping.infrastructure.repository.GroupMemberRepository;
 import cmc.mody.grouping.infrastructure.repository.ModyGroupRepository;
-import cmc.mody.auth.domain.RefreshToken;
-import cmc.mody.auth.infrastructure.repository.RefreshTokenRepository;
-import cmc.mody.challenge.domain.ChallengeProof;
-import cmc.mody.challenge.domain.GroupChallenge;
-import cmc.mody.challenge.domain.StepRecord;
-import cmc.mody.challenge.infrastructure.repository.ChallengeProofRepository;
-import cmc.mody.challenge.infrastructure.repository.GroupChallengeRepository;
-import cmc.mody.challenge.infrastructure.repository.StepRecordRepository;
 import cmc.mody.member.domain.Member;
 import cmc.mody.member.domain.SocialAccount;
 import cmc.mody.member.domain.WeightRecord;
 import cmc.mody.member.infrastructure.repository.MemberRepository;
 import cmc.mody.member.infrastructure.repository.SocialAccountRepository;
 import cmc.mody.member.infrastructure.repository.WeightRecordRepository;
+import cmc.mody.mypage.application.dto.GroupMemberListResult;
+import cmc.mody.mypage.application.dto.GroupMemberResult;
+import cmc.mody.mypage.application.dto.MyInfoResult;
+import cmc.mody.mypage.application.dto.NotificationSettingCommand;
+import cmc.mody.mypage.application.dto.NotificationSettingResult;
+import cmc.mody.mypage.application.dto.ProfileResult;
+import cmc.mody.mypage.application.dto.ProfileUpdateCommand;
+import cmc.mody.mypage.application.dto.ProfileUpdateResult;
+import cmc.mody.mypage.application.dto.ScheduleUpdateCommand;
+import cmc.mody.mypage.application.dto.ScheduleUpdateResult;
+import cmc.mody.mypage.application.dto.TargetWeightUpdateResult;
+import cmc.mody.mypage.application.dto.WeightCreateCommand;
+import cmc.mody.mypage.application.dto.WeightCreateResult;
+import cmc.mody.mypage.application.dto.WeightHistoryResult;
 import cmc.mody.notification.application.NotificationPreferenceService;
 import cmc.mody.notification.domain.ExerciseSchedule;
-import cmc.mody.notification.domain.MealType;
 import cmc.mody.notification.domain.Notification;
 import cmc.mody.notification.domain.NotificationSetting;
 import cmc.mody.notification.infrastructure.repository.ExerciseScheduleRepository;
@@ -41,11 +56,8 @@ import cmc.mody.record.infrastructure.repository.ActivityRecordRepository;
 import cmc.mody.record.infrastructure.repository.RecordCommentRepository;
 import cmc.mody.record.infrastructure.repository.RecordViewHistoryRepository;
 import java.math.BigDecimal;
-import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.LocalTime;
-import java.time.temporal.ChronoUnit;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -80,15 +92,11 @@ public class MypageService {
     @Transactional(readOnly = true)
     public MyInfoResult getMyInfo(Long memberId) {
         Member member = getMember(memberId);
-        boolean personalInfoCompleted = member.isPersonalInfoCompleted();
-        boolean mainAccessible = personalInfoCompleted && hasJoinedGroup(memberId);
-        return new MyInfoResult(
-            member.getId(),
-            member.getNickname(),
+        boolean mainAccessible = member.isPersonalInfoCompleted() && hasJoinedGroup(memberId);
+        return MyInfoResult.of(
+            member,
             imageUrlResolver.resolve(member.getProfileImageKey()),
-            calculateDaysTogether(member),
-            personalInfoCompleted,
-            member.isGroupOnboardingCompleted(),
+            member.daysTogether(LocalDate.now()),
             mainAccessible
         );
     }
@@ -96,52 +104,29 @@ public class MypageService {
     @Transactional(readOnly = true)
     public ProfileResult getProfile(Long memberId) {
         Member member = getMember(memberId);
-        SocialAccount socialAccount = socialAccountRepository
-            .findFirstByMemberIdAndDeletedAtIsNullOrderByCreatedAtAsc(memberId)
-            .orElseThrow(() -> new GeneralException(ErrorStatus.MYPAGE_SOCIAL_ACCOUNT_NOT_FOUND));
-        return new ProfileResult(
-            socialAccount.getLoginType().name(),
-            member.getNickname(),
-            member.getBirthDate()
-        );
+        SocialAccount socialAccount = getFirstSocialAccount(memberId);
+        return ProfileResult.of(socialAccount, member);
     }
 
     @Transactional
     public ProfileUpdateResult updateProfile(Long memberId, ProfileUpdateCommand command) {
         Member member = getMember(memberId);
-        validateProfileImageKey(memberId, command.imageKey());
-        member.updateProfile(command.nickname(), command.birthDate());
-        boolean imageUpdateRequested = command.imageKey() != null;
-        if (imageUpdateRequested) {
-            updateProfileImage(member, command.imageKey());
+        if (command.hasImageChange()) {
+            member.changeProfileImage(command.imageKey());
         }
-        List<GroupMember> joinedGroupMembers = groupMemberRepository
-            .findByMemberIdAndGroupMemberStatusAndDeletedAtIsNull(memberId, GroupMemberStatus.JOINED);
-        joinedGroupMembers.forEach(groupMember -> {
-            groupMember.updateDisplayNickname(member.getNickname());
-            if (imageUpdateRequested) {
-                groupMember.updateDisplayProfileImageKey(member.getProfileImageKey());
-            }
-        });
-        return new ProfileUpdateResult(
-            member.getNickname(),
-            member.getBirthDate(),
-            imageUrlResolver.resolve(member.getProfileImageKey())
-        );
+        member.updateProfile(command.nickname(), command.birthDate());
+        syncJoinedGroupProfiles(member, command.hasImageChange());
+        return ProfileUpdateResult.of(member, imageUrlResolver.resolve(member.getProfileImageKey()));
     }
 
     @Transactional(readOnly = true)
     public WeightHistoryResult getWeightHistory(Long memberId) {
         Member member = getMember(memberId);
-        BigDecimal startWeightKg = weightRecordRepository
-            .findTopByMemberIdAndDeletedAtIsNullOrderByRecordedOnAscCreatedAtAsc(memberId)
-            .map(WeightRecord::getWeightKg)
-            .orElse(null);
-        BigDecimal currentWeightKg = weightRecordRepository
-            .findTopByMemberIdAndDeletedAtIsNullOrderByRecordedOnDescCreatedAtDesc(memberId)
-            .map(WeightRecord::getWeightKg)
-            .orElse(null);
-        return new WeightHistoryResult(startWeightKg, currentWeightKg, member.getTargetWeightKg());
+        return new WeightHistoryResult(
+            findStartWeightKg(memberId),
+            findCurrentWeightKg(memberId),
+            member.getTargetWeightKg()
+        );
     }
 
     /** 목표 체중만 바꾼다. 온보딩 체중 설정과 달리 체중 기록은 추가하지 않는다. */
@@ -155,11 +140,7 @@ public class MypageService {
     @Transactional
     public WeightCreateResult createWeight(Long memberId, WeightCreateCommand command) {
         getMember(memberId);
-        BigDecimal changeFromPreviousKg = weightRecordRepository
-            .findLatestOnOrBeforeRecordedOn(memberId, command.recordedOn())
-            .map(previous -> command.weightKg().subtract(previous.getWeightKg()))
-            .orElse(BigDecimal.ZERO);
-
+        BigDecimal changeFromPreviousKg = calculateChangeFromPrevious(memberId, command);
         WeightRecord weightRecord = weightRecordRepository.save(new WeightRecord(
             idGenerator.nextId(),
             memberId,
@@ -177,7 +158,7 @@ public class MypageService {
         deleteSocialAccounts(memberId);
         deleteWeightRecords(memberId);
         deleteNotificationData(memberId);
-        deleteJoinedGroupMemberships(memberId);
+        leaveJoinedGroups(memberId, LocalDateTime.now());
         deleteMemberRecordsAndComments(memberId);
         deleteRecordViewHistories(memberId);
         deleteChallengeData(memberId);
@@ -192,44 +173,20 @@ public class MypageService {
     }
 
     @Transactional
-    public NotificationSettingResult updateNotificationSettings(
-        Long memberId,
-        NotificationSettingCommand command
-    ) {
+    public NotificationSettingResult updateNotificationSettings(Long memberId, NotificationSettingCommand command) {
         getMember(memberId);
-        NotificationPreferenceService.NotificationPreferenceResult result =
-            notificationPreferenceService.updateReminderFlags(
-                memberId,
-                new NotificationPreferenceService.ReminderFlagCommand(
-                    command.recordReminderEnabled(),
-                    command.commentNotificationEnabled(),
-                    command.challengeNotificationEnabled()
-                )
-            );
-        return NotificationSettingResult.from(result);
+        return NotificationSettingResult.from(
+            notificationPreferenceService.updateReminderFlags(memberId, command.toReminderFlagCommand())
+        );
     }
 
     @Transactional
-    public ScheduleUpdateResult updateSchedules(
-        Long memberId,
-        ScheduleUpdateCommand command
-    ) {
+    public ScheduleUpdateResult updateSchedules(Long memberId, ScheduleUpdateCommand command) {
         getMember(memberId);
-        NotificationPreferenceService.NotificationPreferenceResult mealResult =
-            notificationPreferenceService.updateMealTimes(memberId, command.mealSchedules().stream()
-                .map(schedule -> new NotificationPreferenceService.MealScheduleCommand(
-                    schedule.mealType(),
-                    schedule.time(),
-                    schedule.skipped()
-                ))
-                .toList());
-        NotificationPreferenceService.ExerciseScheduleUpdateResult exerciseResult =
-            notificationPreferenceService.updateExerciseSchedules(memberId, command.exerciseSchedules().stream()
-                .map(schedule -> new NotificationPreferenceService.ExerciseScheduleCommand(
-                    schedule.dayOfWeek(),
-                    schedule.time()
-                ))
-                .toList());
+        NotificationPreferenceResult mealResult =
+            notificationPreferenceService.updateMealTimes(memberId, command.toMealPreferenceCommands());
+        ExerciseReminderUpdateResult exerciseResult =
+            notificationPreferenceService.updateExerciseSchedules(memberId, command.toExercisePreferenceCommands());
         return ScheduleUpdateResult.from(mealResult, exerciseResult);
     }
 
@@ -240,11 +197,7 @@ public class MypageService {
         List<GroupMemberResult> members = groupMemberRepository
             .findByGroupIdAndGroupMemberStatusAndDeletedAtIsNullOrderByJoinedAtAsc(groupId, GroupMemberStatus.JOINED)
             .stream()
-            .map(groupMember -> new GroupMemberResult(
-                groupMember.getMemberId(),
-                groupMember.getDisplayNickname(),
-                imageUrlResolver.resolve(groupMember.getDisplayProfileImageKey())
-            ))
+            .map(this::toGroupMemberResult)
             .toList();
         return new GroupMemberListResult(members);
     }
@@ -252,14 +205,65 @@ public class MypageService {
     @Transactional
     public void leaveGroup(Long memberId, Long groupId) {
         getMember(memberId);
-        GroupMember groupMember = groupMemberRepository
-            .findByMemberIdAndGroupIdAndGroupMemberStatusAndDeletedAtIsNull(memberId, groupId, GroupMemberStatus.JOINED)
-            .orElseThrow(() -> new GeneralException(ErrorStatus.GROUP_MEMBER_NOT_FOUND));
+        GroupMember groupMember = getJoinedGroupMember(memberId, groupId);
         deleteGroupRecordsAndComments(memberId, groupId);
         deleteGroupRecordViewHistories(memberId, groupId);
         deleteGroupChallengeData(memberId, groupId);
         groupMember.leave(LocalDateTime.now());
         log.info("group left groupId={}", groupId);
+    }
+
+    private SocialAccount getFirstSocialAccount(Long memberId) {
+        return socialAccountRepository
+            .findFirstByMemberIdAndDeletedAtIsNullOrderByCreatedAtAsc(memberId)
+            .orElseThrow(() -> new GeneralException(ErrorStatus.MYPAGE_SOCIAL_ACCOUNT_NOT_FOUND));
+    }
+
+    /** 그룹에서 보이는 닉네임과 이미지는 마이페이지 프로필을 따라간다. 이미지는 바꿨을 때만 맞춘다. */
+    private void syncJoinedGroupProfiles(Member member, boolean imageChanged) {
+        findJoinedGroupMembers(member.getId()).forEach(groupMember -> {
+            groupMember.updateDisplayNickname(member.getNickname());
+            if (imageChanged) {
+                groupMember.updateDisplayProfileImageKey(member.getProfileImageKey());
+            }
+        });
+    }
+
+    private BigDecimal findStartWeightKg(Long memberId) {
+        return weightRecordRepository
+            .findTopByMemberIdAndDeletedAtIsNullOrderByRecordedOnAscCreatedAtAsc(memberId)
+            .map(WeightRecord::getWeightKg)
+            .orElse(null);
+    }
+
+    private BigDecimal findCurrentWeightKg(Long memberId) {
+        return weightRecordRepository
+            .findTopByMemberIdAndDeletedAtIsNullOrderByRecordedOnDescCreatedAtDesc(memberId)
+            .map(WeightRecord::getWeightKg)
+            .orElse(null);
+    }
+
+    /** 기록 날짜 당일까지의 가장 최근 기록과 비교한다. 이전 기록이 없으면 0이다. */
+    private BigDecimal calculateChangeFromPrevious(Long memberId, WeightCreateCommand command) {
+        return weightRecordRepository
+            .findLatestOnOrBeforeRecordedOn(memberId, command.recordedOn())
+            .map(previous -> previous.changeTo(command.weightKg()))
+            .orElse(BigDecimal.ZERO);
+    }
+
+    private GroupMemberResult toGroupMemberResult(GroupMember groupMember) {
+        return GroupMemberResult.of(groupMember, imageUrlResolver.resolve(groupMember.getDisplayProfileImageKey()));
+    }
+
+    private GroupMember getJoinedGroupMember(Long memberId, Long groupId) {
+        return groupMemberRepository
+            .findByMemberIdAndGroupIdAndGroupMemberStatusAndDeletedAtIsNull(memberId, groupId, GroupMemberStatus.JOINED)
+            .orElseThrow(() -> new GeneralException(ErrorStatus.GROUP_MEMBER_NOT_FOUND));
+    }
+
+    private List<GroupMember> findJoinedGroupMembers(Long memberId) {
+        return groupMemberRepository
+            .findByMemberIdAndGroupMemberStatusAndDeletedAtIsNull(memberId, GroupMemberStatus.JOINED);
     }
 
     private Member getMember(Long memberId) {
@@ -307,10 +311,8 @@ public class MypageService {
         memberPushTokenRepository.deleteAll(memberPushTokenRepository.findByMemberIdAndDeletedAtIsNull(memberId));
     }
 
-    private void deleteJoinedGroupMemberships(Long memberId) {
-        LocalDateTime leftAt = LocalDateTime.now();
-        groupMemberRepository.findByMemberIdAndGroupMemberStatusAndDeletedAtIsNull(memberId, GroupMemberStatus.JOINED)
-            .forEach(groupMember -> groupMember.leave(leftAt));
+    private void leaveJoinedGroups(Long memberId, LocalDateTime leftAt) {
+        findJoinedGroupMembers(memberId).forEach(groupMember -> groupMember.leave(leftAt));
     }
 
     private void deleteMemberRecordsAndComments(Long memberId) {
@@ -391,179 +393,10 @@ public class MypageService {
             .forEach(ActivityRecordGroup::delete);
     }
 
-    private int calculateDaysTogether(Member member) {
-        if (member.getCreatedAt() == null) {
-            return 0;
-        }
-        long days = ChronoUnit.DAYS.between(member.getCreatedAt().toLocalDate(), LocalDate.now()) + 1;
-        return Math.toIntExact(Math.max(days, 1));
-    }
-
     private boolean hasJoinedGroup(Long memberId) {
         return groupMemberRepository.countByMemberIdAndGroupMemberStatusAndDeletedAtIsNull(
             memberId,
             GroupMemberStatus.JOINED
         ) > 0;
-    }
-
-    private void validateProfileImageKey(Long memberId, String imageKey) {
-        if (imageKey == null || imageKey.isBlank()) {
-            return;
-        }
-        String expectedPrefix = "profiles/" + memberId + "/";
-        if (!imageKey.startsWith(expectedPrefix)) {
-            throw new GeneralException(ErrorStatus.MYPAGE_PROFILE_IMAGE_INVALID);
-        }
-    }
-
-    private void updateProfileImage(Member member, String imageKey) {
-        if (imageKey.isBlank()) {
-            member.clearProfileImage();
-            return;
-        }
-        member.updateProfileImage(imageKey);
-    }
-
-    public record MyInfoResult(
-        Long memberId,
-        String nickname,
-        String profileImageUrl,
-        int daysTogether,
-        boolean personalInfoCompleted,
-        boolean groupOnboardingCompleted,
-        boolean mainAccessible
-    ) {
-    }
-
-    public record ProfileResult(String loginType, String name, LocalDate birthDate) {
-    }
-
-    public record ProfileUpdateCommand(String nickname, LocalDate birthDate, String imageKey) {
-    }
-
-    public record ProfileUpdateResult(String nickname, LocalDate birthDate, String profileImageUrl) {
-    }
-
-    public record WeightHistoryResult(
-        BigDecimal startWeightKg,
-        BigDecimal currentWeightKg,
-        BigDecimal targetWeightKg
-    ) {
-    }
-
-    public record WeightCreateCommand(LocalDate recordedOn, BigDecimal weightKg) {
-    }
-
-    public record TargetWeightUpdateResult(BigDecimal targetWeightKg) {
-    }
-
-    public record WeightCreateResult(
-        Long weightRecordId,
-        LocalDate recordedOn,
-        BigDecimal weightKg,
-        BigDecimal changeFromPreviousKg
-    ) {
-        public static WeightCreateResult from(WeightRecord weightRecord) {
-            return new WeightCreateResult(
-                weightRecord.getId(),
-                weightRecord.getRecordedOn(),
-                weightRecord.getWeightKg(),
-                weightRecord.getChangeFromPreviousKg()
-            );
-        }
-    }
-
-    public record NotificationSettingCommand(
-        boolean recordReminderEnabled,
-        boolean commentNotificationEnabled,
-        boolean challengeNotificationEnabled
-    ) {
-    }
-
-    public record NotificationSettingResult(
-        boolean recordReminderEnabled,
-        boolean commentNotificationEnabled,
-        boolean challengeNotificationEnabled,
-        List<MealScheduleResult> mealSchedules,
-        List<ExerciseScheduleResult> exerciseSchedules
-    ) {
-        public static NotificationSettingResult from(
-            NotificationPreferenceService.NotificationPreferenceResult result
-        ) {
-            return new NotificationSettingResult(
-                result.recordReminderEnabled(),
-                result.commentNotificationEnabled(),
-                result.challengeNotificationEnabled(),
-                result.mealSchedules().stream()
-                    .map(MealScheduleResult::from)
-                    .toList(),
-                result.exerciseSchedules().stream()
-                    .map(ExerciseScheduleResult::from)
-                    .toList()
-            );
-        }
-    }
-
-    public record MealScheduleCommand(
-        MealType mealType,
-        LocalTime time,
-        boolean skipped
-    ) {
-    }
-
-    public record MealScheduleResult(
-        MealType mealType,
-        LocalTime time,
-        boolean skipped
-    ) {
-        public static MealScheduleResult from(NotificationPreferenceService.MealScheduleResult result) {
-            return new MealScheduleResult(result.mealType(), result.time(), result.skipped());
-        }
-    }
-
-    public record ExerciseScheduleCommand(
-        DayOfWeek dayOfWeek,
-        LocalTime time
-    ) {
-    }
-
-    public record ExerciseScheduleResult(
-        DayOfWeek dayOfWeek,
-        LocalTime time
-    ) {
-        public static ExerciseScheduleResult from(NotificationPreferenceService.ExerciseScheduleResult result) {
-            return new ExerciseScheduleResult(result.dayOfWeek(), result.time());
-        }
-    }
-
-    public record ScheduleUpdateCommand(
-        List<MealScheduleCommand> mealSchedules,
-        List<ExerciseScheduleCommand> exerciseSchedules
-    ) {
-    }
-
-    public record ScheduleUpdateResult(
-        List<MealScheduleResult> mealSchedules,
-        List<ExerciseScheduleResult> exerciseSchedules
-    ) {
-        public static ScheduleUpdateResult from(
-            NotificationPreferenceService.NotificationPreferenceResult mealResult,
-            NotificationPreferenceService.ExerciseScheduleUpdateResult exerciseResult
-        ) {
-            return new ScheduleUpdateResult(
-                mealResult.mealSchedules().stream()
-                    .map(MealScheduleResult::from)
-                    .toList(),
-                exerciseResult.schedules().stream()
-                    .map(ExerciseScheduleResult::from)
-                    .toList()
-            );
-        }
-    }
-
-    public record GroupMemberListResult(List<GroupMemberResult> members) {
-    }
-
-    public record GroupMemberResult(Long memberId, String nickname, String profileImageUrl) {
     }
 }

@@ -45,7 +45,7 @@ class OAuthServiceTest {
 
         TokenDto result = service.loginByProviderToken(LoginType.KAKAO, "provider-token");
 
-        assertThat(result).isEqualTo(TokenDto.of(1L, "access", "refresh", true, true, true));
+        assertThat(result).isEqualTo(new TokenDto(1L, "access", "refresh", true, true, true));
         then(refreshTokenService).should().replace(1L, "refresh");
     }
 

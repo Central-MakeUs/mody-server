@@ -72,11 +72,11 @@ class PhotoUrlResolverTest {
     void cachesReadyVariant() {
         properties.setServeInImageUrl(true);
         ImageVariant variant = new ImageVariant(1L, KEY);
-        variant.markReady(
+        variant.markReady(new StoredVariants(
             "variants/w480/records/1/2026/11/100.jpg",
             "variants/w1440/records/1/2026/11/100.jpg",
-            1, 1, 1, null
-        );
+            1, 1, 1
+        ), null);
         given(imageVariantRepository.findByImageKeyInAndVariantStatus(anyCollection(), eq(ImageVariantStatus.READY)))
             .willReturn(List.of(variant));
 

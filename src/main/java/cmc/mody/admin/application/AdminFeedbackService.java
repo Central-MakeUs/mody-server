@@ -25,6 +25,13 @@ public class AdminFeedbackService {
     public Page list(String type, String cursor, int size) {
         int pageSize = Math.max(1, Math.min(size, MAX_SIZE));
         MapSqlParameterSource params = new MapSqlParameterSource("limit", pageSize + 1);
+        List<Item> rows = findFeedbacks(conditions(type, cursor, params), params);
+        boolean hasMore = rows.size() > pageSize;
+        List<Item> items = hasMore ? rows.subList(0, pageSize) : rows;
+        return new Page(items, hasMore ? items.get(items.size() - 1).id() : null, hasMore);
+    }
+
+    private StringBuilder conditions(String type, String cursor, MapSqlParameterSource params) {
         StringBuilder where = new StringBuilder("f.deleted_at IS NULL");
         if (StringUtils.hasText(type)) {
             where.append(" AND f.feedback_type = :type");
@@ -34,7 +41,11 @@ public class AdminFeedbackService {
             where.append(" AND f.id < :cursor");
             params.addValue("cursor", parseCursor(cursor));
         }
-        List<Item> rows = jdbc.query("""
+        return where;
+    }
+
+    private List<Item> findFeedbacks(StringBuilder where, MapSqlParameterSource params) {
+        return jdbc.query("""
             SELECT f.id, f.member_id, f.feedback_type, f.content, f.created_at, m.nickname, m.status AS member_status
             FROM feedback f
             LEFT JOIN member m ON m.id = f.member_id
@@ -50,9 +61,6 @@ public class AdminFeedbackService {
                 rs.getString("content"),
                 toLocalDateTime(rs.getTimestamp("created_at"))
             ));
-        boolean hasMore = rows.size() > pageSize;
-        List<Item> items = hasMore ? rows.subList(0, pageSize) : rows;
-        return new Page(items, hasMore ? items.get(items.size() - 1).id() : null, hasMore);
     }
 
     private FeedbackType parseType(String type) {

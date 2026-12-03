@@ -143,13 +143,15 @@ class AdminSlackReportIntegrationTest {
         mvc.perform(post(RECORD_HIDE).header(SlackActionAuthenticator.USER_HEADER, "UOPERATOR")
                 .header(SlackActionAuthenticator.TIMESTAMP_HEADER, old)
                 .header(SlackActionAuthenticator.SIGNATURE_HEADER,
-                    SlackActionAuthenticator.sign(SECRET, old, "POST", RECORD_HIDE, "UOPERATOR")))
+                    SlackActionAuthenticator.sign(SECRET,
+                    new SlackActionAuthenticator.SignedRequest(old, "POST", RECORD_HIDE, "UOPERATOR"))))
             .andExpect(status().isUnauthorized());
         // 다른 사용자로 만든 서명을 사용자만 바꿔 쓰면 통과하지 못한다.
         mvc.perform(post(RECORD_HIDE).header(SlackActionAuthenticator.USER_HEADER, "UADMIN")
                 .header(SlackActionAuthenticator.TIMESTAMP_HEADER, now)
                 .header(SlackActionAuthenticator.SIGNATURE_HEADER,
-                    SlackActionAuthenticator.sign(SECRET, now, "POST", RECORD_HIDE, "UOPERATOR")))
+                    SlackActionAuthenticator.sign(SECRET,
+                    new SlackActionAuthenticator.SignedRequest(now, "POST", RECORD_HIDE, "UOPERATOR"))))
             .andExpect(status().isUnauthorized());
         mvc.perform(post(RECORD_HIDE).header("X-Admin-Api-Key", "machine-test-key"))
             .andExpect(status().isUnauthorized());
@@ -165,7 +167,8 @@ class AdminSlackReportIntegrationTest {
         mvc.perform(post(path).header(SlackActionAuthenticator.USER_HEADER, "UOPERATOR")
                 .header(SlackActionAuthenticator.TIMESTAMP_HEADER, now)
                 .header(SlackActionAuthenticator.SIGNATURE_HEADER,
-                    SlackActionAuthenticator.sign(SECRET, now, "POST", path, "UOPERATOR")))
+                    SlackActionAuthenticator.sign(SECRET,
+                    new SlackActionAuthenticator.SignedRequest(now, "POST", path, "UOPERATOR"))))
             .andExpect(status().isUnauthorized());
         mvc.perform(get("/api/v1/admin/reports").header(SlackActionAuthenticator.USER_HEADER, "UOPERATOR"))
             .andExpect(status().isUnauthorized());
@@ -184,7 +187,8 @@ class AdminSlackReportIntegrationTest {
         return post(path).header(SlackActionAuthenticator.USER_HEADER, slackUserId)
             .header(SlackActionAuthenticator.TIMESTAMP_HEADER, now)
             .header(SlackActionAuthenticator.SIGNATURE_HEADER,
-                SlackActionAuthenticator.sign(SECRET, now, "POST", path, slackUserId));
+                SlackActionAuthenticator.sign(SECRET,
+                    new SlackActionAuthenticator.SignedRequest(now, "POST", path, slackUserId)));
     }
 
     private static AdminAccount account(long id, String email, AdminRole role, String slackUserId) {

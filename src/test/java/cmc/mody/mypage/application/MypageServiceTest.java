@@ -1,5 +1,10 @@
 package cmc.mody.mypage.application;
 
+import cmc.mody.notification.application.dto.ExerciseReminderResult;
+import cmc.mody.notification.application.dto.ExerciseReminderUpdateResult;
+import cmc.mody.notification.application.dto.MealReminderResult;
+import cmc.mody.notification.application.dto.NotificationFlagsCommand;
+import cmc.mody.notification.application.dto.NotificationPreferenceResult;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -17,8 +22,8 @@ import cmc.mody.challenge.infrastructure.repository.ChallengeProofRepository;
 import cmc.mody.challenge.infrastructure.repository.GroupChallengeRepository;
 import cmc.mody.challenge.infrastructure.repository.StepRecordRepository;
 import cmc.mody.common.api.exception.GeneralException;
-import cmc.mody.common.domain.Status;
 import cmc.mody.common.api.status.ErrorStatus;
+import cmc.mody.common.domain.Status;
 import cmc.mody.common.id.IdGenerator;
 import cmc.mody.common.upload.ImageUrlResolver;
 import cmc.mody.common.upload.UploadProperties;
@@ -34,14 +39,25 @@ import cmc.mody.member.domain.WeightRecord;
 import cmc.mody.member.infrastructure.repository.MemberRepository;
 import cmc.mody.member.infrastructure.repository.SocialAccountRepository;
 import cmc.mody.member.infrastructure.repository.WeightRecordRepository;
-import cmc.mody.mypage.application.MypageService.ProfileResult;
-import cmc.mody.mypage.application.MypageService.ProfileUpdateCommand;
-import cmc.mody.mypage.application.MypageService.WeightCreateCommand;
-import cmc.mody.mypage.application.MypageService.WeightCreateResult;
+import cmc.mody.mypage.application.dto.ExerciseScheduleCommand;
+import cmc.mody.mypage.application.dto.GroupMemberListResult;
+import cmc.mody.mypage.application.dto.MealScheduleCommand;
+import cmc.mody.mypage.application.dto.MyInfoResult;
+import cmc.mody.mypage.application.dto.NotificationSettingCommand;
+import cmc.mody.mypage.application.dto.NotificationSettingResult;
+import cmc.mody.mypage.application.dto.ProfileResult;
+import cmc.mody.mypage.application.dto.ProfileUpdateCommand;
+import cmc.mody.mypage.application.dto.ProfileUpdateResult;
+import cmc.mody.mypage.application.dto.ScheduleUpdateCommand;
+import cmc.mody.mypage.application.dto.ScheduleUpdateResult;
+import cmc.mody.mypage.application.dto.TargetWeightUpdateResult;
+import cmc.mody.mypage.application.dto.WeightCreateCommand;
+import cmc.mody.mypage.application.dto.WeightCreateResult;
+import cmc.mody.mypage.application.dto.WeightHistoryResult;
 import cmc.mody.notification.application.NotificationPreferenceService;
 import cmc.mody.notification.domain.ExerciseSchedule;
-import cmc.mody.notification.domain.MemberPushToken;
 import cmc.mody.notification.domain.MealType;
+import cmc.mody.notification.domain.MemberPushToken;
 import cmc.mody.notification.domain.Notification;
 import cmc.mody.notification.domain.NotificationSetting;
 import cmc.mody.notification.domain.NotificationType;
@@ -148,7 +164,7 @@ class MypageServiceTest {
             GroupMemberStatus.JOINED
         )).willReturn(1L);
 
-        MypageService.MyInfoResult result = service.getMyInfo(1L);
+        MyInfoResult result = service.getMyInfo(1L);
 
         assertThat(result.personalInfoCompleted()).isTrue();
         assertThat(result.groupOnboardingCompleted()).isTrue();
@@ -164,7 +180,7 @@ class MypageServiceTest {
         member.completeProfile("민석", LocalDate.of(2000, 1, 1), BigDecimal.valueOf(68.0));
         given(memberRepository.findById(1L)).willReturn(Optional.of(member));
 
-        MypageService.MyInfoResult result = service.getMyInfo(1L);
+        MyInfoResult result = service.getMyInfo(1L);
 
         assertThat(result.profileImageUrl()).isEqualTo("https://example.com/profile.jpg");
     }
@@ -181,7 +197,7 @@ class MypageServiceTest {
             GroupMemberStatus.JOINED
         )).willReturn(0L);
 
-        MypageService.MyInfoResult result = service.getMyInfo(1L);
+        MyInfoResult result = service.getMyInfo(1L);
 
         assertThat(result.personalInfoCompleted()).isTrue();
         assertThat(result.groupOnboardingCompleted()).isTrue();
@@ -241,7 +257,7 @@ class MypageServiceTest {
         given(groupMemberRepository.findByMemberIdAndGroupMemberStatusAndDeletedAtIsNull(1L, GroupMemberStatus.JOINED))
             .willReturn(List.of(firstGroupMember, secondGroupMember));
 
-        MypageService.ProfileUpdateResult result = service.updateProfile(
+        ProfileUpdateResult result = service.updateProfile(
             1L,
             new ProfileUpdateCommand("수정", LocalDate.of(1999, 12, 31), "profiles/1/2026/07/profile.jpg")
         );
@@ -273,7 +289,7 @@ class MypageServiceTest {
         given(groupMemberRepository.findByMemberIdAndGroupMemberStatusAndDeletedAtIsNull(1L, GroupMemberStatus.JOINED))
             .willReturn(List.of(groupMember));
 
-        MypageService.ProfileUpdateResult result =
+        ProfileUpdateResult result =
             service.updateProfile(1L, new ProfileUpdateCommand("수정", LocalDate.of(1999, 12, 31), null));
 
         assertThat(member.getProfileImageKey()).isEqualTo("profiles/1/old.jpg");
@@ -298,7 +314,7 @@ class MypageServiceTest {
         given(groupMemberRepository.findByMemberIdAndGroupMemberStatusAndDeletedAtIsNull(1L, GroupMemberStatus.JOINED))
             .willReturn(List.of(groupMember));
 
-        MypageService.ProfileUpdateResult result =
+        ProfileUpdateResult result =
             service.updateProfile(1L, new ProfileUpdateCommand("수정", LocalDate.of(1999, 12, 31), ""));
 
         assertThat(member.getProfileImageKey()).isNull();
@@ -332,7 +348,7 @@ class MypageServiceTest {
                 new WeightRecord(11L, 1L, LocalDate.of(2026, 6, 28), new BigDecimal("72.50"), new BigDecimal("-0.50"))
             ));
 
-        MypageService.WeightHistoryResult result = service.getWeightHistory(1L);
+        WeightHistoryResult result = service.getWeightHistory(1L);
 
         assertThat(result.startWeightKg()).isEqualByComparingTo("73.00");
         assertThat(result.currentWeightKg()).isEqualByComparingTo("72.50");
@@ -346,7 +362,7 @@ class MypageServiceTest {
         Member member = member();
         given(memberRepository.findById(1L)).willReturn(Optional.of(member));
 
-        MypageService.TargetWeightUpdateResult result = service.updateTargetWeight(1L, new BigDecimal("55.50"));
+        TargetWeightUpdateResult result = service.updateTargetWeight(1L, new BigDecimal("55.50"));
 
         assertThat(result.targetWeightKg()).isEqualByComparingTo("55.50");
         assertThat(member.getTargetWeightKg()).isEqualByComparingTo("55.50");
@@ -363,7 +379,7 @@ class MypageServiceTest {
         given(weightRecordRepository.findTopByMemberIdAndDeletedAtIsNullOrderByRecordedOnDescCreatedAtDesc(1L))
             .willReturn(Optional.empty());
 
-        MypageService.WeightHistoryResult result = service.getWeightHistory(1L);
+        WeightHistoryResult result = service.getWeightHistory(1L);
 
         assertThat(result.startWeightKg()).isNull();
         assertThat(result.currentWeightKg()).isNull();
@@ -421,7 +437,7 @@ class MypageServiceTest {
         given(memberRepository.findById(1L)).willReturn(Optional.of(member()));
         given(notificationPreferenceService.getPreferences(1L)).willReturn(preferences());
 
-        MypageService.NotificationSettingResult result = service.getNotificationSettings(1L);
+        NotificationSettingResult result = service.getNotificationSettings(1L);
 
         assertThat(result.recordReminderEnabled()).isTrue();
         assertThat(result.mealSchedules()).hasSize(3);
@@ -435,17 +451,17 @@ class MypageServiceTest {
         given(memberRepository.findById(1L)).willReturn(Optional.of(member()));
         given(notificationPreferenceService.updateReminderFlags(
             eq(1L),
-            any(NotificationPreferenceService.ReminderFlagCommand.class)
+            any(NotificationFlagsCommand.class)
         )).willReturn(preferences());
 
         service.updateNotificationSettings(
             1L,
-            new MypageService.NotificationSettingCommand(true, false, true)
+            new NotificationSettingCommand(true, false, true)
         );
 
         then(notificationPreferenceService).should().updateReminderFlags(
             eq(1L),
-            any(NotificationPreferenceService.ReminderFlagCommand.class)
+            any(NotificationFlagsCommand.class)
         );
     }
 
@@ -459,22 +475,22 @@ class MypageServiceTest {
             any()
         )).willReturn(preferences());
         given(notificationPreferenceService.updateExerciseSchedules(eq(1L), any()))
-            .willReturn(new NotificationPreferenceService.ExerciseScheduleUpdateResult(
+            .willReturn(new ExerciseReminderUpdateResult(
                 preferences().exerciseSchedules()
             ));
 
-        MypageService.ScheduleUpdateResult result = service.updateSchedules(
+        ScheduleUpdateResult result = service.updateSchedules(
             1L,
-            new MypageService.ScheduleUpdateCommand(
+            new ScheduleUpdateCommand(
                 List.of(
-                    new MypageService.MealScheduleCommand(MealType.BREAKFAST, LocalTime.of(8, 0), false),
-                    new MypageService.MealScheduleCommand(MealType.LUNCH, null, true),
-                    new MypageService.MealScheduleCommand(MealType.DINNER, LocalTime.of(18, 0), false)
+                    new MealScheduleCommand(MealType.BREAKFAST, LocalTime.of(8, 0), false),
+                    new MealScheduleCommand(MealType.LUNCH, null, true),
+                    new MealScheduleCommand(MealType.DINNER, LocalTime.of(18, 0), false)
                 ),
                 List.of(
-                    new MypageService.ExerciseScheduleCommand(DayOfWeek.MONDAY, LocalTime.of(7, 30)),
-                    new MypageService.ExerciseScheduleCommand(DayOfWeek.WEDNESDAY, LocalTime.of(20, 0)),
-                    new MypageService.ExerciseScheduleCommand(DayOfWeek.FRIDAY, LocalTime.of(9, 0))
+                    new ExerciseScheduleCommand(DayOfWeek.MONDAY, LocalTime.of(7, 30)),
+                    new ExerciseScheduleCommand(DayOfWeek.WEDNESDAY, LocalTime.of(20, 0)),
+                    new ExerciseScheduleCommand(DayOfWeek.FRIDAY, LocalTime.of(9, 0))
                 )
             )
         );
@@ -493,7 +509,9 @@ class MypageServiceTest {
         WeightRecord weightRecord = new WeightRecord(12L, 1L, LocalDate.now(), BigDecimal.valueOf(72.5), BigDecimal.ZERO);
         NotificationSetting notificationSetting = new NotificationSetting(13L, 1L);
         ExerciseSchedule exerciseSchedule = new ExerciseSchedule(14L, 1L, DayOfWeek.MONDAY, LocalTime.of(7, 30));
-        Notification notification = new Notification(15L, 1L, NotificationType.COMMENT, "title", "content");
+        Notification notification = new Notification(
+            15L, 1L, NotificationType.COMMENT, "title", "content", LocalDateTime.now()
+        );
         MemberPushToken pushToken = new MemberPushToken(
             16L,
             1L,
@@ -570,7 +588,7 @@ class MypageServiceTest {
             LocalDateTime.now()
         )));
 
-        MypageService.GroupMemberListResult result = service.getGroupMembers(1L, 100L);
+        GroupMemberListResult result = service.getGroupMembers(1L, 100L);
 
         assertThat(result.members()).hasSize(1);
         assertThat(result.members().get(0).nickname()).isEqualTo("도윤");
@@ -661,28 +679,28 @@ class MypageServiceTest {
         return new Member(1L, "민석", LocalDate.of(2000, 1, 1), BigDecimal.valueOf(68.0));
     }
 
-    private NotificationPreferenceService.NotificationPreferenceResult preferences() {
-        return new NotificationPreferenceService.NotificationPreferenceResult(
+    private NotificationPreferenceResult preferences() {
+        return new NotificationPreferenceResult(
             true,
             true,
             true,
             List.of(
-                new NotificationPreferenceService.MealScheduleResult(
+                new MealReminderResult(
                     MealType.BREAKFAST,
                     LocalTime.of(8, 0),
                     false
                 ),
-                new NotificationPreferenceService.MealScheduleResult(MealType.LUNCH, null, true),
-                new NotificationPreferenceService.MealScheduleResult(
+                new MealReminderResult(MealType.LUNCH, null, true),
+                new MealReminderResult(
                     MealType.DINNER,
                     LocalTime.of(18, 0),
                     false
                 )
             ),
             List.of(
-                new NotificationPreferenceService.ExerciseScheduleResult(DayOfWeek.MONDAY, LocalTime.of(7, 30)),
-                new NotificationPreferenceService.ExerciseScheduleResult(DayOfWeek.WEDNESDAY, LocalTime.of(20, 0)),
-                new NotificationPreferenceService.ExerciseScheduleResult(DayOfWeek.FRIDAY, LocalTime.of(9, 0))
+                new ExerciseReminderResult(DayOfWeek.MONDAY, LocalTime.of(7, 30)),
+                new ExerciseReminderResult(DayOfWeek.WEDNESDAY, LocalTime.of(20, 0)),
+                new ExerciseReminderResult(DayOfWeek.FRIDAY, LocalTime.of(9, 0))
             )
         );
     }

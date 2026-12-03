@@ -2,7 +2,7 @@ package cmc.mody.record.presentation;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import cmc.mody.record.application.ActivityRecordService.ImageCropRegionCommand;
+import cmc.mody.record.application.dto.ImageCropRegionCommand;
 import cmc.mody.record.presentation.ActivityRecordController.ImageCropRegionRequest;
 import java.math.BigDecimal;
 import org.junit.jupiter.api.Test;

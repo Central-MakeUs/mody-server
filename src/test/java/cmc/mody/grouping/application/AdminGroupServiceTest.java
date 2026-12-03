@@ -1,5 +1,7 @@
 package cmc.mody.grouping.application;
 
+import cmc.mody.grouping.application.dto.AdminGroupListResult;
+import cmc.mody.grouping.application.dto.AdminGroupResult;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
@@ -38,11 +40,11 @@ class AdminGroupServiceTest {
         given(groupMemberRepository.countByGroupIdInAndStatus(List.of(1L, 2L), GroupMemberStatus.JOINED))
             .willReturn(List.of(firstCount, secondCount));
 
-        AdminGroupService.AdminGroupListResult result = adminGroupService.getGroups();
+        AdminGroupListResult result = adminGroupService.getGroups();
 
         assertThat(result.groups()).containsExactly(
-            new AdminGroupService.AdminGroupResult(1L, "모디 크루", "GROUP001", 3L),
-            new AdminGroupService.AdminGroupResult(2L, "아침 러너", "GROUP002", 1L)
+            new AdminGroupResult(1L, "모디 크루", "GROUP001", 3L),
+            new AdminGroupResult(2L, "아침 러너", "GROUP002", 1L)
         );
     }
 
@@ -50,7 +52,7 @@ class AdminGroupServiceTest {
     void 그룹이_없으면_회원_수를_조회하지_않는다() {
         given(modyGroupRepository.findByDeletedAtIsNullOrderByCreatedAtDesc()).willReturn(List.of());
 
-        AdminGroupService.AdminGroupListResult result = adminGroupService.getGroups();
+        AdminGroupListResult result = adminGroupService.getGroups();
 
         assertThat(result.groups()).isEmpty();
         verifyNoInteractions(groupMemberRepository);

@@ -6,8 +6,8 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
 
-import cmc.mody.challenge.application.AdminChallengeService.WeeklyChallengeCreateCommand;
-import cmc.mody.challenge.application.AdminChallengeService.WeeklyChallengeCreateResult;
+import cmc.mody.challenge.application.dto.AdminWeeklyChallengeCreateCommand;
+import cmc.mody.challenge.application.dto.AdminWeeklyChallengeCreateResult;
 import cmc.mody.challenge.domain.Challenge;
 import cmc.mody.challenge.domain.ChallengeType;
 import cmc.mody.challenge.domain.GroupChallenge;
@@ -59,9 +59,9 @@ class AdminChallengeServiceTest {
         given(challengeRepository.save(any(Challenge.class))).willAnswer(invocation -> invocation.getArgument(0));
         given(groupChallengeRepository.save(any(GroupChallenge.class))).willAnswer(invocation -> invocation.getArgument(0));
 
-        WeeklyChallengeCreateResult result = service.createWeeklyChallenge(
+        AdminWeeklyChallengeCreateResult result = service.createWeeklyChallenge(
             10L,
-            new WeeklyChallengeCreateCommand("엘리베이터 안 타고 올라가기", "계단으로 이동한 사진을 인증해주세요.", startsOn, endsOn)
+            new AdminWeeklyChallengeCreateCommand("엘리베이터 안 타고 올라가기", "계단으로 이동한 사진을 인증해주세요.", startsOn, endsOn)
         );
 
         then(challengeRepository).should().save(challengeCaptor.capture());
@@ -70,7 +70,7 @@ class AdminChallengeServiceTest {
         then(groupChallengeRepository).should().save(groupChallengeCaptor.capture());
         assertThat(groupChallengeCaptor.getValue().getGroupId()).isEqualTo(10L);
         assertThat(groupChallengeCaptor.getValue().getChallengeId()).isEqualTo(100L);
-        assertThat(result).isEqualTo(new WeeklyChallengeCreateResult(
+        assertThat(result).isEqualTo(new AdminWeeklyChallengeCreateResult(
             200L,
             100L,
             "엘리베이터 안 타고 올라가기",
@@ -88,7 +88,7 @@ class AdminChallengeServiceTest {
 
         assertThatThrownBy(() -> service.createWeeklyChallenge(
             10L,
-            new WeeklyChallengeCreateCommand(
+            new AdminWeeklyChallengeCreateCommand(
                 "엘리베이터 안 타고 올라가기",
                 "계단으로 이동한 사진을 인증해주세요.",
                 LocalDate.of(2026, 8, 3),

@@ -51,7 +51,18 @@ public class FcmPushNotificationClient implements PushNotificationClient {
     }
 
     private List<String> sendChunk(Notification notification, List<String> tokens) {
-        MulticastMessage message = MulticastMessage.builder()
+        try {
+            List<SendResponse> responses = FirebaseMessaging.getInstance()
+                .sendEachForMulticast(buildMessage(notification, tokens))
+                .getResponses();
+            return collectInvalidTokens(notification, tokens, responses);
+        } catch (FirebaseMessagingException exception) {
+            throw new IllegalStateException("FCM 발송에 실패했습니다.", exception);
+        }
+    }
+
+    private MulticastMessage buildMessage(Notification notification, List<String> tokens) {
+        return MulticastMessage.builder()
             .addAllTokens(tokens)
             .setNotification(com.google.firebase.messaging.Notification.builder()
                 .setTitle(pushProperties.applyTitlePrefix(notification.getTitle()))
@@ -59,31 +70,32 @@ public class FcmPushNotificationClient implements PushNotificationClient {
                 .build())
             .putAllData(data(notification))
             .build();
+    }
 
-        try {
-            List<SendResponse> responses = FirebaseMessaging.getInstance()
-                .sendEachForMulticast(message)
-                .getResponses();
-            List<String> invalidTokens = new ArrayList<>();
-            for (int index = 0; index < responses.size(); index++) {
-                SendResponse response = responses.get(index);
-                if (!response.isSuccessful()) {
-                    FirebaseMessagingException exception = response.getException();
-                    if (isInvalidToken(exception)) {
-                        invalidTokens.add(tokens.get(index));
-                    }
-                    log.warn(
-                        "FCM token send failed. notificationId={}, tokenIndex={}, error={}",
-                        notification.getId(),
-                        index,
-                        exception == null ? null : exception.getMessage()
-                    );
-                }
+    /** 실패한 토큰은 모두 로그로 남기고, 앱 삭제·잘못된 토큰만 무효 토큰으로 돌려준다. */
+    private List<String> collectInvalidTokens(
+        Notification notification,
+        List<String> tokens,
+        List<SendResponse> responses
+    ) {
+        List<String> invalidTokens = new ArrayList<>();
+        for (int index = 0; index < responses.size(); index++) {
+            SendResponse response = responses.get(index);
+            if (response.isSuccessful()) {
+                continue;
             }
-            return invalidTokens;
-        } catch (FirebaseMessagingException exception) {
-            throw new IllegalStateException("FCM 발송에 실패했습니다.", exception);
+            FirebaseMessagingException exception = response.getException();
+            if (isInvalidToken(exception)) {
+                invalidTokens.add(tokens.get(index));
+            }
+            log.warn(
+                "FCM token send failed. notificationId={}, tokenIndex={}, error={}",
+                notification.getId(),
+                index,
+                exception == null ? null : exception.getMessage()
+            );
         }
+        return invalidTokens;
     }
 
     private boolean isInvalidToken(FirebaseMessagingException exception) {

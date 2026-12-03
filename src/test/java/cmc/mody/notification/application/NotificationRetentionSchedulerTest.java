@@ -43,7 +43,8 @@ class NotificationRetentionSchedulerTest {
             1L,
             NotificationType.COMMENT_CREATED,
             "댓글",
-            "댓글이 달렸어요"
+            "댓글이 달렸어요",
+            LocalDateTime.now()
         );
         LocalDateTime threshold = LocalDateTime.of(2026, 7, 4, 4, 0);
         given(notificationRepository.findByCreatedAtBeforeAndDeletedAtIsNull(any(), any()))
