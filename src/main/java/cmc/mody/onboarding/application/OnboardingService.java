@@ -96,9 +96,7 @@ public class OnboardingService {
         notificationPreferenceService.saveInitialNotificationSetting(
             memberId,
             command.hasMealReminder(),
-            command.toMealPreferenceCommands(),
-            true,
-            null
+            command.toMealPreferenceCommands()
         );
     }
 

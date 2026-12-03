@@ -55,7 +55,8 @@ class ImageVariantTest {
         variant.markAttemptFailed("IOException: timeout", true, 3, NOW.plusMinutes(1));
         variant.markProcessing("server", NOW.plusMinutes(1));
 
-        variant.markReady("variants/w480/a.jpg", "variants/w1440/a.jpg", 2_500_000, 50_000, 300_000, NOW);
+        variant.markReady(
+            new StoredVariants("variants/w480/a.jpg", "variants/w1440/a.jpg", 2_500_000, 50_000, 300_000), NOW);
 
         assertThat(variant.isReady()).isTrue();
         assertThat(variant.getLastError()).isNull();

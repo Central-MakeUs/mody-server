@@ -20,14 +20,4 @@ public record NotificationRequestedEvent(
     ) {
         return new NotificationRequestedEvent(type, payload, null, referenceId, referenceType, null);
     }
-
-    public static NotificationRequestedEvent scheduled(
-        NotificationType type,
-        LocalDateTime scheduledAt,
-        Map<String, Object> payload,
-        String referenceType,
-        Long referenceId
-    ) {
-        return new NotificationRequestedEvent(type, payload, scheduledAt, referenceId, referenceType, null);
-    }
 }

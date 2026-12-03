@@ -9,6 +9,7 @@ import cmc.mody.grouping.domain.GroupMemberStatus;
 import cmc.mody.grouping.infrastructure.repository.GroupMemberRepository;
 import cmc.mody.grouping.infrastructure.repository.ModyGroupRepository;
 import cmc.mody.record.domain.ActivityRecord;
+import cmc.mody.record.domain.RecordContent;
 import cmc.mody.record.domain.RecordType;
 import cmc.mody.record.infrastructure.repository.ActivityRecordGroupRepository;
 import cmc.mody.record.infrastructure.repository.ActivityRecordRepository;
@@ -61,13 +62,7 @@ public class AdminRecordService {
     @Transactional
     public AdminRecordResult updateRecord(Long groupId, Long recordId, AdminRecordUpdateCommand command) {
         ActivityRecord record = getGroupRecord(groupId, recordId);
-        record.update(
-            command.recordType(),
-            command.mealTime(),
-            command.menu(),
-            command.exerciseDurationMinutes(),
-            command.exerciseName()
-        );
+        record.update(command.toContent());
         return AdminRecordResult.from(record, null, photoUrlResolver);
     }
 
@@ -117,6 +112,9 @@ public class AdminRecordService {
         Integer exerciseDurationMinutes,
         String exerciseName
     ) {
+        public RecordContent toContent() {
+            return new RecordContent(recordType, mealTime, menu, exerciseDurationMinutes, exerciseName);
+        }
     }
 
     public record AdminRecordResult(

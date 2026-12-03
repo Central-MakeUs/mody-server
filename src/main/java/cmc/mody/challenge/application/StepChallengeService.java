@@ -442,7 +442,7 @@ public class StepChallengeService {
             return Optional.empty();
         }
         return groupChallengeRepository
-            .findFirstByGroupIdAndChallengeIdInAndGroupChallengeStatusAndDeletedAtIsNullOrderByCompletedAtDescIdDesc(
+            .findLatestByStatus(
                 groupId,
                 stepChallengeIds,
                 GroupChallengeStatus.COMPLETED

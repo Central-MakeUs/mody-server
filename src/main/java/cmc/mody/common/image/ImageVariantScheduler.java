@@ -47,7 +47,8 @@ public class ImageVariantScheduler {
         if (available <= 0) {
             return;
         }
-        List<Long> claimed = claimService.claimDue(serverId, Math.min(Math.max(1, properties.getBatchSize()), available));
+        int batchSize = Math.min(Math.max(1, properties.getBatchSize()), available);
+        List<Long> claimed = claimService.claimDue(serverId, batchSize);
         if (claimed.isEmpty()) {
             backfill();
             return;

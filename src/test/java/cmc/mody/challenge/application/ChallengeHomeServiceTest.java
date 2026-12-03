@@ -88,7 +88,7 @@ class ChallengeHomeServiceTest {
             .willReturn(records);
         given(activityRecordRepository.findGroupRecordsBetween(any(), any(), any())).willReturn(records);
         given(groupChallengeRepository
-            .countByGroupIdAndGroupChallengeStatusAndCompletedAtGreaterThanEqualAndCompletedAtLessThanAndDeletedAtIsNull(
+            .countCompletedBetween(
                 10L,
                 GroupChallengeStatus.COMPLETED,
                 monthStart.atStartOfDay(),
@@ -120,7 +120,7 @@ class ChallengeHomeServiceTest {
         given(activityRecordRepository.findGroupRecordsBetween(any(), any(), any()))
             .willReturn(List.of(mealRecord(1L, today.atTime(9, 0))));
         given(groupChallengeRepository
-            .countByGroupIdAndGroupChallengeStatusAndCompletedAtGreaterThanEqualAndCompletedAtLessThanAndDeletedAtIsNull(
+            .countCompletedBetween(
                 any(),
                 any(),
                 any(),
@@ -153,7 +153,7 @@ class ChallengeHomeServiceTest {
             .willReturn(List.of());
         given(activityRecordRepository.findGroupRecordsBetween(any(), any(), any())).willReturn(startedStreakRecords);
         given(groupChallengeRepository
-            .countByGroupIdAndGroupChallengeStatusAndCompletedAtGreaterThanEqualAndCompletedAtLessThanAndDeletedAtIsNull(
+            .countCompletedBetween(
                 any(),
                 any(),
                 any(),
@@ -212,7 +212,7 @@ class ChallengeHomeServiceTest {
         givenJoinedMembers(List.of(currentMember, buddy));
         given(activityRecordRepository.findActiveGroupRecordsBetween(any(), any(), any(), any())).willReturn(List.of());
         given(notificationRepository
-            .findByNotificationTypeAndReferenceIdAndReceiverMemberIdInAndCreatedAtGreaterThanEqualAndCreatedAtLessThanAndDeletedAtIsNull(
+            .findSentToReceiversBetween(
                 any(), any(), any(), any(), any()
             ))
             .willReturn(List.of(buddyNudge(2L, BuddyNudgeDedupeKey.create(10L, 1L, 2L, LocalDate.now().toString()))));
@@ -235,7 +235,7 @@ class ChallengeHomeServiceTest {
         given(activityRecordRepository.findActiveGroupRecordsBetween(any(), any(), any(), any()))
             .willReturn(List.of(mealRecord(2L, LocalDate.now().atTime(9, 0))));
         given(notificationRepository
-            .findByNotificationTypeAndReferenceIdAndReceiverMemberIdInAndCreatedAtGreaterThanEqualAndCreatedAtLessThanAndDeletedAtIsNull(
+            .findSentToReceiversBetween(
                 any(), any(), any(), any(), any()
             ))
             .willReturn(List.of(buddyNudge(2L, BuddyNudgeDedupeKey.create(10L, 1L, 2L, LocalDate.now().toString()))));

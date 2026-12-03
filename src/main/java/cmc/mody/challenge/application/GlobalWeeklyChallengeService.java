@@ -184,7 +184,8 @@ public class GlobalWeeklyChallengeService {
 
     private GlobalWeeklyChallengeResult toResult(GlobalWeeklyChallenge globalWeeklyChallenge) {
         Challenge challenge = getWeeklyChallenge(globalWeeklyChallenge.getChallengeId());
-        return GlobalWeeklyChallengeResult.from(globalWeeklyChallenge, challenge, countLinkedGroups(globalWeeklyChallenge));
+        long linkedGroupCount = countLinkedGroups(globalWeeklyChallenge);
+        return GlobalWeeklyChallengeResult.from(globalWeeklyChallenge, challenge, linkedGroupCount);
     }
 
     private GlobalWeeklyChallengeCreateResult toCreateResult(GlobalWeeklyChallenge globalWeeklyChallenge) {

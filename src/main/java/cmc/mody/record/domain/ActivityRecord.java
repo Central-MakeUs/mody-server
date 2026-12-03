@@ -170,17 +170,11 @@ public class ActivityRecord extends BaseEntity {
         return uploadedAt.toLocalTime().withSecond(0).withNano(0);
     }
 
-    public void update(
-        RecordType recordType,
-        LocalTime mealTime,
-        String menu,
-        Integer exerciseDurationMinutes,
-        String exerciseName
-    ) {
-        this.recordType = recordType;
-        this.mealTime = mealTime;
-        this.menu = menu;
-        this.exerciseDurationMinutes = exerciseDurationMinutes;
-        this.exerciseName = exerciseName;
+    public void update(RecordContent content) {
+        this.recordType = content.recordType();
+        this.mealTime = content.mealTime();
+        this.menu = content.menu();
+        this.exerciseDurationMinutes = content.exerciseDurationMinutes();
+        this.exerciseName = content.exerciseName();
     }
 }

@@ -105,13 +105,7 @@ class WeeklyChallengeServiceTest {
         givenValidGroupMembership();
         givenWeeklyChallenges(List.of(challenge(1L, "물 2L 마시기")));
         given(groupChallengeRepository
-            .findByGroupIdAndChallengeIdInAndGroupChallengeStatusInAndStartsOnLessThanEqualAndEndsOnGreaterThanEqualAndDeletedAtIsNullOrderByEndsOnAscIdAsc(
-                any(),
-                any(),
-                any(),
-                any(),
-                any()
-            ))
+            .findOpenOn(any(), any(), any(), any()))
             .willReturn(List.of(groupChallenge));
         given(challengeProofRepository.findByGroupChallengeIdInAndDeletedAtIsNullOrderByUploadedAtAscIdAsc(List.of(100L)))
             .willReturn(List.of(proof));
@@ -143,9 +137,7 @@ class WeeklyChallengeServiceTest {
         givenValidGroupMembership();
         givenWeeklyChallenges(List.of(challenge(1L, "물 2L 마시기")));
         given(groupChallengeRepository
-            .findByGroupIdAndChallengeIdInAndGroupChallengeStatusInAndStartsOnLessThanEqualAndEndsOnGreaterThanEqualAndDeletedAtIsNullOrderByEndsOnAscIdAsc(
-                any(), any(), any(), any(), any()
-            ))
+            .findOpenOn(any(), any(), any(), any()))
             .willReturn(List.of(groupChallenge));
         given(challengeProofRepository.findByGroupChallengeIdInAndDeletedAtIsNullOrderByUploadedAtAscIdAsc(List.of(100L)))
             .willReturn(List.of());

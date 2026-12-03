@@ -16,6 +16,7 @@ import cmc.mody.challenge.domain.ChallengeType;
 import cmc.mody.challenge.domain.GlobalWeeklyChallenge;
 import cmc.mody.challenge.domain.GroupChallenge;
 import cmc.mody.challenge.domain.GroupChallengeStatus;
+import cmc.mody.challenge.domain.ProofParticipants;
 import cmc.mody.challenge.infrastructure.repository.ChallengeProofRepository;
 import cmc.mody.challenge.infrastructure.repository.ChallengeRepository;
 import cmc.mody.challenge.infrastructure.repository.GlobalWeeklyChallengeRepository;
@@ -38,8 +39,6 @@ import cmc.mody.member.infrastructure.repository.MemberRepository;
 import cmc.mody.notification.application.NotificationRequestService;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -88,8 +87,10 @@ public class WeeklyChallengeService {
             .map(groupChallenge -> toWeeklyChallengeSummary(
                 groupChallenge,
                 challengesById.get(groupChallenge.getChallengeId()),
-                proofsByGroupChallengeId.getOrDefault(groupChallenge.getId(), List.of()),
-                membersById,
+                ProofParticipants.shuffled(
+                    proofsByGroupChallengeId.getOrDefault(groupChallenge.getId(), List.of()),
+                    membersById
+                ),
                 today
             ))
             .toList());
@@ -310,14 +311,12 @@ public class WeeklyChallengeService {
             return List.of();
         }
 
-        return groupChallengeRepository
-            .findByGroupIdAndChallengeIdInAndGroupChallengeStatusInAndStartsOnLessThanEqualAndEndsOnGreaterThanEqualAndDeletedAtIsNullOrderByEndsOnAscIdAsc(
-                groupId,
-                weeklyChallengeIds,
-                List.of(GroupChallengeStatus.IN_PROGRESS, GroupChallengeStatus.COMPLETED),
-                today,
-                today
-            );
+        return groupChallengeRepository.findOpenOn(
+            groupId,
+            weeklyChallengeIds,
+            List.of(GroupChallengeStatus.IN_PROGRESS, GroupChallengeStatus.COMPLETED),
+            today
+        );
     }
 
     private List<Challenge> getWeeklyChallenges() {
@@ -335,14 +334,12 @@ public class WeeklyChallengeService {
     private WeeklyChallengeSummaryResult toWeeklyChallengeSummary(
         GroupChallenge groupChallenge,
         Challenge challenge,
-        List<ChallengeProof> proofs,
-        Map<Long, GroupMember> membersById,
+        ProofParticipants participants,
         LocalDate today
     ) {
         if (challenge == null) {
             throw new GeneralException(ErrorStatus.CHALLENGE_NOT_FOUND);
         }
-        List<GroupMember> participants = randomizedParticipants(proofs, membersById);
         return new WeeklyChallengeSummaryResult(
             groupChallenge.getId(),
             challenge.getId(),
@@ -352,31 +349,14 @@ public class WeeklyChallengeService {
             groupChallenge.getEndsOn(),
             groupChallenge.remainingDaysFrom(today),
             groupChallenge.isCompleted(),
-            proofs.size(),
-            representativeParticipantNickname(participants),
+            participants.proofCount(),
+            participants.representativeNickname(),
             representativeParticipants(participants)
         );
     }
 
-    private List<GroupMember> randomizedParticipants(List<ChallengeProof> proofs, Map<Long, GroupMember> membersById) {
-        List<GroupMember> participants = new ArrayList<>(proofs.stream()
-            .map(proof -> membersById.get(proof.getMemberId()))
-            .filter(member -> member != null)
-            .toList());
-        Collections.shuffle(participants);
-        return participants;
-    }
-
-    private String representativeParticipantNickname(List<GroupMember> participants) {
-        return participants.stream()
-            .map(GroupMember::getDisplayNickname)
-            .findFirst()
-            .orElse(null);
-    }
-
-    private List<WeeklyChallengeParticipantResult> representativeParticipants(List<GroupMember> participants) {
-        return participants.stream()
-            .limit(3)
+    private List<WeeklyChallengeParticipantResult> representativeParticipants(ProofParticipants participants) {
+        return participants.representatives(3).stream()
             .map(member -> new WeeklyChallengeParticipantResult(
                 member.getMemberId(),
                 member.getDisplayNickname(),
