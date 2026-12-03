@@ -94,19 +94,21 @@ public class Notification extends BaseEntity {
     @Column(name = "read_at")
     private LocalDateTime readAt;
 
+    /** 보낼 시각은 호출한 쪽이 정한다(docs/policy/clean-code.md 1.5). */
     public Notification(
         Long id,
         Long receiverMemberId,
         NotificationType notificationType,
         String title,
-        String content
+        String content,
+        LocalDateTime scheduledAt
     ) {
         super(id);
         this.receiverMemberId = receiverMemberId;
         this.notificationType = notificationType;
         this.title = title;
         this.content = content;
-        this.scheduledAt = LocalDateTime.now();
+        this.scheduledAt = scheduledAt;
     }
 
     public Notification(
@@ -123,12 +125,11 @@ public class Notification extends BaseEntity {
         int maxRetry,
         String dedupeKey
     ) {
-        this(id, receiverMemberId, notificationType, title, content);
+        this(id, receiverMemberId, notificationType, title, content, scheduledAt);
         this.imageKey = imageKey;
         this.referenceType = referenceType;
         this.referenceId = referenceId;
         this.link = link;
-        this.scheduledAt = scheduledAt;
         this.maxRetry = maxRetry;
         this.dedupeKey = dedupeKey;
     }
@@ -174,6 +175,27 @@ public class Notification extends BaseEntity {
         return readAt != null || notificationStatus == NotificationStatus.READ;
     }
 
+    public boolean isReceivedBy(Long memberId) {
+        return receiverMemberId != null && receiverMemberId.equals(memberId);
+    }
+
+    public boolean isProcessing() {
+        return deliveryStatus == NotificationDeliveryStatus.PROCESSING;
+    }
+
+    public boolean isDeliveryFailed() {
+        return deliveryStatus == NotificationDeliveryStatus.FAILED;
+    }
+
+    /** 발송 실패를 기록한다. 재시도 횟수가 남았으면 다시 대기시키고, 없으면 최종 실패로 둔다. */
+    public void failDelivery(String lastError, LocalDateTime failedAt) {
+        if (canRetry()) {
+            reschedule(nextRetryAt(failedAt), lastError);
+            return;
+        }
+        markFailed(lastError);
+    }
+
     public void markProcessing(String pickedBy, LocalDateTime pickedAt) {
         this.deliveryStatus = NotificationDeliveryStatus.PROCESSING;
         this.pickedBy = pickedBy;
@@ -202,6 +224,16 @@ public class Notification extends BaseEntity {
 
     public boolean canRetry() {
         return retryCount < maxRetry;
+    }
+
+    /** 재시도 간격은 1분, 5분, 이후 30분이다. */
+    private LocalDateTime nextRetryAt(LocalDateTime failedAt) {
+        long minutes = switch (retryCount + 1) {
+            case 1 -> 1L;
+            case 2 -> 5L;
+            default -> 30L;
+        };
+        return failedAt.plusMinutes(minutes);
     }
 
     private String truncate(String value) {

@@ -105,41 +105,17 @@ public final class ExifOrientedImageReader {
         return oriented;
     }
 
+    /** EXIF 방향값별 변환 행렬(m00, m10, m01, m11, m02, m12). 1과 모르는 값은 그대로 둔다. */
     private static AffineTransform orientationTransform(int orientation, int width, int height) {
-        AffineTransform transform = new AffineTransform();
-        switch (orientation) {
-            case 2 -> {
-                transform.translate(width, 0);
-                transform.scale(-1, 1);
-            }
-            case 3 -> {
-                transform.translate(width, height);
-                transform.rotate(Math.PI);
-            }
-            case 4 -> {
-                transform.translate(0, height);
-                transform.scale(1, -1);
-            }
-            case 5 -> {
-                transform.rotate(Math.PI / 2);
-                transform.scale(1, -1);
-            }
-            case 6 -> {
-                transform.translate(height, 0);
-                transform.rotate(Math.PI / 2);
-            }
-            case 7 -> {
-                transform.translate(height, width);
-                transform.rotate(-Math.PI / 2);
-                transform.scale(1, -1);
-            }
-            case 8 -> {
-                transform.translate(0, width);
-                transform.rotate(-Math.PI / 2);
-            }
-            default -> {
-            }
-        }
-        return transform;
+        return switch (orientation) {
+            case 2 -> new AffineTransform(-1, 0, 0, 1, width, 0);
+            case 3 -> new AffineTransform(-1, 0, 0, -1, width, height);
+            case 4 -> new AffineTransform(1, 0, 0, -1, 0, height);
+            case 5 -> new AffineTransform(0, 1, 1, 0, 0, 0);
+            case 6 -> new AffineTransform(0, 1, -1, 0, height, 0);
+            case 7 -> new AffineTransform(0, -1, -1, 0, height, width);
+            case 8 -> new AffineTransform(0, -1, 1, 0, 0, width);
+            default -> new AffineTransform();
+        };
     }
 }

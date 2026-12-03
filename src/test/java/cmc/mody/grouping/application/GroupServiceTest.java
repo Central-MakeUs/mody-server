@@ -1,5 +1,6 @@
 package cmc.mody.grouping.application;
 
+import cmc.mody.grouping.application.dto.GroupMemberListResult;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -14,10 +15,10 @@ import cmc.mody.common.upload.ImageUrlResolver;
 import cmc.mody.common.upload.UploadProperties;
 import cmc.mody.challenge.application.StepChallengeService;
 import cmc.mody.challenge.application.GlobalWeeklyChallengeService;
-import cmc.mody.grouping.application.GroupService.GroupCreateCommand;
-import cmc.mody.grouping.application.GroupService.GroupCreateResult;
-import cmc.mody.grouping.application.GroupService.GroupJoinCommand;
-import cmc.mody.grouping.application.GroupService.GroupJoinResult;
+import cmc.mody.grouping.application.dto.GroupCreateCommand;
+import cmc.mody.grouping.application.dto.GroupCreateResult;
+import cmc.mody.grouping.application.dto.GroupJoinCommand;
+import cmc.mody.grouping.application.dto.GroupJoinResult;
 import cmc.mody.grouping.domain.GroupMember;
 import cmc.mody.grouping.domain.GroupMemberStatus;
 import cmc.mody.grouping.domain.ModyGroup;
@@ -265,7 +266,7 @@ class GroupServiceTest {
             GroupMemberStatus.JOINED
         )).willReturn(3L);
 
-        GroupService.GroupMemberListResult result = service.getGroupMembers(1L, 10L);
+        GroupMemberListResult result = service.getGroupMembers(1L, 10L);
 
         assertThat(result.members()).hasSize(2);
         assertThat(result.members().get(0).profileImageUrl())

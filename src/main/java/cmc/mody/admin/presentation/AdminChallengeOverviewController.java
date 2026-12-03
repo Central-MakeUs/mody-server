@@ -1,5 +1,6 @@
 package cmc.mody.admin.presentation;
 
+import cmc.mody.admin.application.dto.AdminWeeklyChallengeFilter;
 import cmc.mody.admin.application.AdminChallengeOverviewService;
 import cmc.mody.common.admin.AdminAccessService;
 import cmc.mody.common.api.ApiResponse;
@@ -26,6 +27,7 @@ public class AdminChallengeOverviewController {
         @RequestParam(required = false) String keyword, @RequestParam(required = false) String cursor,
         @RequestParam(defaultValue = "24") int size) {
         access.validate(key);
-        return ApiResponse.ok(overview.list(from, to, groupId, phase, keyword, cursor, size));
+        return ApiResponse.ok(overview.list(
+            new AdminWeeklyChallengeFilter(from, to, groupId, phase, keyword), cursor, size));
     }
 }

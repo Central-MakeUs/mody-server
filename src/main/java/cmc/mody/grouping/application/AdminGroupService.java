@@ -1,5 +1,9 @@
 package cmc.mody.grouping.application;
 
+import cmc.mody.grouping.application.dto.AdminGroupDetailResult;
+import cmc.mody.grouping.application.dto.AdminGroupListResult;
+import cmc.mody.grouping.application.dto.AdminGroupMemberResult;
+import cmc.mody.grouping.application.dto.AdminGroupResult;
 import cmc.mody.grouping.domain.GroupMemberStatus;
 import cmc.mody.grouping.domain.ModyGroup;
 import cmc.mody.grouping.infrastructure.repository.GroupMemberRepository;
@@ -75,17 +79,5 @@ public class AdminGroupService {
             .orElseThrow(() -> new cmc.mody.common.api.exception.GeneralException(
                 cmc.mody.common.api.status.ErrorStatus.GROUP_NOT_FOUND
             ));
-    }
-
-    public record AdminGroupListResult(List<AdminGroupResult> groups) {
-    }
-
-    public record AdminGroupResult(Long groupId, String name, String code, long memberCount) {
-    }
-
-    public record AdminGroupDetailResult(Long groupId, String name, String code, List<AdminGroupMemberResult> members) {
-    }
-
-    public record AdminGroupMemberResult(Long memberId, String nickname, String profileImageKey, java.time.LocalDateTime joinedAt) {
     }
 }

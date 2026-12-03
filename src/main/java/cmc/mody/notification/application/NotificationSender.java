@@ -2,7 +2,6 @@ package cmc.mody.notification.application;
 
 import cmc.mody.notification.domain.MemberPushToken;
 import cmc.mody.notification.domain.Notification;
-import cmc.mody.notification.domain.NotificationDeliveryStatus;
 import cmc.mody.notification.infrastructure.repository.MemberPushTokenRepository;
 import cmc.mody.notification.infrastructure.repository.NotificationRepository;
 import java.time.LocalDateTime;
@@ -45,29 +44,18 @@ public class NotificationSender {
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void send(Long notificationId) {
-        Optional<Notification> optionalNotification = notificationRepository.findByIdAndDeletedAtIsNull(notificationId);
-        if (optionalNotification.isEmpty()) {
-            return;
-        }
+        findProcessingNotification(notificationId).ifPresent(this::deliver);
+    }
 
-        Notification notification = optionalNotification.get();
-        if (notification.getDeliveryStatus() != NotificationDeliveryStatus.PROCESSING) {
-            return;
-        }
+    private Optional<Notification> findProcessingNotification(Long notificationId) {
+        return notificationRepository.findByIdAndDeletedAtIsNull(notificationId)
+            .filter(Notification::isProcessing);
+    }
 
+    private void deliver(Notification notification) {
         try {
-            List<String> tokens = memberPushTokenRepository
-                .findByMemberIdAndEnabledTrueAndDeletedAtIsNull(notification.getReceiverMemberId())
-                .stream()
-                .map(MemberPushToken::getFcmToken)
-                .distinct()
-                .toList();
-            int invalidTokenCount = 0;
-            if (!tokens.isEmpty()) {
-                PushNotificationResult result = pushNotificationClient.send(notification, tokens);
-                disableInvalidTokens(result);
-                invalidTokenCount = result.invalidTokens().size();
-            }
+            List<String> tokens = findActiveTokens(notification.getReceiverMemberId());
+            int invalidTokenCount = pushToTokens(notification, tokens);
             notification.markSent(LocalDateTime.now());
             log.info("notification sent notificationId={} type={} receiverId={} tokens={} invalidTokens={}",
                 notification.getId(), notification.getNotificationType(), notification.getReceiverMemberId(),
@@ -75,6 +63,24 @@ public class NotificationSender {
         } catch (RuntimeException exception) {
             handleFailure(notification, exception);
         }
+    }
+
+    private List<String> findActiveTokens(Long memberId) {
+        return memberPushTokenRepository.findByMemberIdAndEnabledTrueAndDeletedAtIsNull(memberId)
+            .stream()
+            .map(MemberPushToken::getFcmToken)
+            .distinct()
+            .toList();
+    }
+
+    /** 토큰이 있으면 푸시를 보내고 무효 토큰을 끈다. 무효 토큰 수를 돌려준다. */
+    private int pushToTokens(Notification notification, List<String> tokens) {
+        if (tokens.isEmpty()) {
+            return 0;
+        }
+        PushNotificationResult result = pushNotificationClient.send(notification, tokens);
+        disableInvalidTokens(result);
+        return result.invalidTokens().size();
     }
 
     private void disableInvalidTokens(PushNotificationResult result) {
@@ -88,30 +94,18 @@ public class NotificationSender {
     }
 
     private void handleFailure(Notification notification, RuntimeException exception) {
-        if (notification.canRetry()) {
-            notification.reschedule(nextRetryAt(notification), exception.getMessage());
-            log.warn(
-                "Notification push failed. notificationId={}, retryCount={}, nextRetryAt={}",
-                notification.getId(),
-                notification.getRetryCount(),
-                notification.getNextRetryAt(),
-                exception
-            );
+        notification.failDelivery(exception.getMessage(), LocalDateTime.now());
+        if (notification.isDeliveryFailed()) {
+            notificationFailureAlertService.notifyPermanentFailure(notification, exception);
+            log.warn("Notification push failed permanently. notificationId={}", notification.getId(), exception);
             return;
         }
-
-        notification.markFailed(exception.getMessage());
-        notificationFailureAlertService.notifyPermanentFailure(notification, exception);
-        log.warn("Notification push failed permanently. notificationId={}", notification.getId(), exception);
-    }
-
-    private LocalDateTime nextRetryAt(Notification notification) {
-        int nextRetryCount = notification.getRetryCount() + 1;
-        long minutes = switch (nextRetryCount) {
-            case 1 -> 1L;
-            case 2 -> 5L;
-            default -> 30L;
-        };
-        return LocalDateTime.now().plusMinutes(minutes);
+        log.warn(
+            "Notification push failed. notificationId={}, retryCount={}, nextRetryAt={}",
+            notification.getId(),
+            notification.getRetryCount(),
+            notification.getNextRetryAt(),
+            exception
+        );
     }
 }

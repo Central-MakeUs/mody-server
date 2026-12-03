@@ -104,7 +104,7 @@ class AdminRecordServiceTest {
             groupMemberRepository,
             activityRecordRepository,
             activityRecordGroupRepository,
-            recordCommentRepository,
+            new RecordRemover(recordCommentRepository, activityRecordGroupRepository),
             new PhotoUrlResolver(
                 imageUrlResolver,
                 new ImageVariantLookup(null, imageUrlResolver),

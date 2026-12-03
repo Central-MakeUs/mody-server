@@ -1,5 +1,6 @@
 package cmc.mody.admin.application;
 
+import cmc.mody.admin.application.dto.AdminFeedFilter;
 import cmc.mody.common.image.PhotoUrlResolver;
 import cmc.mody.common.api.exception.GeneralException;
 import cmc.mody.common.api.status.ErrorStatus;
@@ -58,20 +59,9 @@ public class AdminFeedService {
     private final PhotoUrlResolver photos;
     private final AdminMemberProfiles profiles;
 
-    public Page list(LocalDate from, LocalDate to, String type, Long memberId, Long groupId,
-        Long groupChallengeId, String keyword, String cursor, int size) {
-        return list(from, to, type, memberId, groupId, groupChallengeId, null, keyword, cursor, size);
-    }
-
-    public Page list(LocalDate from, LocalDate to, String type, Long memberId, Long groupId,
-        Long groupChallengeId, Long globalWeeklyChallengeId, String keyword, String cursor, int size) {
-        FilterQuery query = prepare(from, to, type, memberId, groupId, groupChallengeId,
-            globalWeeklyChallengeId, keyword, cursor, size);
-        // Bound each source before UNION: one group-shared activity remains one feed item.
-        String order = " ORDER BY uploaded_at DESC, feed_type DESC, id DESC LIMIT :limit";
-        String sql = "SELECT * FROM (SELECT * FROM (" + query.activity() + order + ") a UNION ALL "
-            + "SELECT * FROM (" + query.proof() + order + ") p) feed" + order;
-        List<Item> rows = jdbc.query(sql, query.params(), (rs, n) -> item(rs));
+    public Page list(AdminFeedFilter filter, String cursor, int size) {
+        FilterQuery query = prepare(filter, cursor, size);
+        List<Item> rows = jdbc.query(pageSql(query), query.params(), (rs, n) -> item(rs));
         boolean hasMore = rows.size() > size;
         List<Item> items = hasMore ? rows.subList(0, size) : rows;
         String next = hasMore ? encode(items.get(items.size() - 1)) : null;
@@ -79,10 +69,8 @@ public class AdminFeedService {
         return new Page(items, next, hasMore, query.from(), query.to(), "Asia/Seoul", authors);
     }
 
-    public Summary summary(LocalDate from, LocalDate to, String type, Long memberId, Long groupId,
-        Long groupChallengeId, Long globalWeeklyChallengeId, String keyword) {
-        FilterQuery query = prepare(from, to, type, memberId, groupId, groupChallengeId,
-            globalWeeklyChallengeId, keyword, null, 1);
+    public Summary summary(AdminFeedFilter filter) {
+        FilterQuery query = prepare(filter, null, 1);
         String sql = "SELECT feed_type, COUNT(*) AS amount FROM (" + query.activity()
             + " UNION ALL " + query.proof() + ") feed GROUP BY feed_type";
         var counts = new java.util.HashMap<String, Long>();
@@ -95,29 +83,76 @@ public class AdminFeedService {
             query.from(), query.to(), "Asia/Seoul");
     }
 
-    private FilterQuery prepare(LocalDate from, LocalDate to, String type, Long memberId, Long groupId,
-        Long groupChallengeId, Long globalWeeklyChallengeId, String keyword, String cursor, int size) {
+    /** Bound each source before UNION: one group-shared activity remains one feed item. */
+    private static String pageSql(FilterQuery query) {
+        String order = " ORDER BY uploaded_at DESC, feed_type DESC, id DESC LIMIT :limit";
+        return "SELECT * FROM (SELECT * FROM (" + query.activity() + order + ") a UNION ALL "
+            + "SELECT * FROM (" + query.proof() + order + ") p) feed" + order;
+    }
+
+    private FilterQuery prepare(AdminFeedFilter filter, String cursor, int size) {
         LocalDate today = LocalDate.now(ZoneId.of("Asia/Seoul"));
-        from = from == null ? today.minusDays(6) : from;
-        to = to == null ? today : to;
+        LocalDate from = filter.from() == null ? today.minusDays(6) : filter.from();
+        LocalDate to = filter.to() == null ? today : filter.to();
+        validateFilter(filter, from, to, size);
+        FeedQueryBuilder query = new FeedQueryBuilder(from, to, size, filter.groupId());
+        query.member(filter.memberId());
+        Cursor after = decode(cursor);
+        query.type(filter.type());
+        query.group(filter.groupId());
+        query.groupChallenge(filter.groupChallengeId());
+        query.globalWeeklyChallenge(filter.globalWeeklyChallengeId());
+        query.keyword(filter.keyword());
+        query.after(after);
+        return query.build();
+    }
+
+    private static void validateFilter(AdminFeedFilter filter, LocalDate from, LocalDate to, int size) {
         if (from.isAfter(to) || ChronoUnit.DAYS.between(from, to) > 365 || size < 1 || size > 100
-            || (type != null && !FILTER_TYPES.contains(type)) || (memberId != null && memberId <= 0)
-            || (groupId != null && groupId <= 0) || (groupChallengeId != null && groupChallengeId <= 0)
-            || (globalWeeklyChallengeId != null && globalWeeklyChallengeId <= 0)
-            || (keyword != null && keyword.length() > 100) || to.equals(LocalDate.MAX)) {
+            || (filter.type() != null && !FILTER_TYPES.contains(filter.type()))
+            || !isPositiveOrNull(filter.memberId()) || !isPositiveOrNull(filter.groupId())
+            || !isPositiveOrNull(filter.groupChallengeId()) || !isPositiveOrNull(filter.globalWeeklyChallengeId())
+            || (filter.keyword() != null && filter.keyword().length() > 100) || to.equals(LocalDate.MAX)) {
             throw new GeneralException(ErrorStatus.BAD_REQUEST);
         }
-        var params = new MapSqlParameterSource().addValue("from", from.atStartOfDay())
-            .addValue("until", to.plusDays(1).atStartOfDay()).addValue("limit", size + 1)
-            .addValue("editableGroup", groupId);
-        String common = " AND r.uploaded_at >= :from AND r.uploaded_at < :until";
-        if (memberId != null) {
-            params.addValue("member", memberId);
-            common += " AND r.member_id = :member";
+    }
+
+    private static boolean isPositiveOrNull(Long id) {
+        return id == null || id > 0;
+    }
+
+    /** 기록(activity)과 챌린지 인증(proof) 두 쿼리에 같은 조건을 순서대로 붙인다. */
+    private static final class FeedQueryBuilder {
+        private final MapSqlParameterSource params;
+        private final LocalDate from;
+        private final LocalDate to;
+        private String activity;
+        private String proof;
+
+        private FeedQueryBuilder(LocalDate from, LocalDate to, int size, Long editableGroupId) {
+            this.from = from;
+            this.to = to;
+            this.params = new MapSqlParameterSource().addValue("from", from.atStartOfDay())
+                .addValue("until", to.plusDays(1).atStartOfDay()).addValue("limit", size + 1)
+                .addValue("editableGroup", editableGroupId);
+            this.activity = ACTIVITY;
+            this.proof = PROOF;
         }
-        Cursor after = decode(cursor);
-        String activity = ACTIVITY + common, proof = PROOF + common;
-        if (type != null) {
+
+        private void member(Long memberId) {
+            String common = " AND r.uploaded_at >= :from AND r.uploaded_at < :until";
+            if (memberId != null) {
+                params.addValue("member", memberId);
+                common += " AND r.member_id = :member";
+            }
+            activity += common;
+            proof += common;
+        }
+
+        private void type(String type) {
+            if (type == null) {
+                return;
+            }
             params.addValue("type", type);
             if (type.equals("CHALLENGE")) {
                 activity += " AND 1 = 0";
@@ -128,23 +163,39 @@ public class AdminFeedService {
                 proof += " AND 1 = 0";
             }
         }
-        if (groupId != null) {
+
+        private void group(Long groupId) {
+            if (groupId == null) {
+                return;
+            }
             params.addValue("group", groupId);
             activity += " AND (EXISTS (" + ACTIVE_MAPPING + " AND arg.group_id = :group)"
                 + " OR (r.group_id = :group AND NOT EXISTS (" + ACTIVE_MAPPING + ")))";
             proof += " AND gc.group_id = :group";
         }
-        if (groupChallengeId != null) {
+
+        private void groupChallenge(Long groupChallengeId) {
+            if (groupChallengeId == null) {
+                return;
+            }
             params.addValue("challenge", groupChallengeId);
             activity += " AND 1 = 0";
             proof += " AND gc.id = :challenge";
         }
-        if (globalWeeklyChallengeId != null) {
+
+        private void globalWeeklyChallenge(Long globalWeeklyChallengeId) {
+            if (globalWeeklyChallengeId == null) {
+                return;
+            }
             params.addValue("globalChallenge", globalWeeklyChallengeId);
             activity += " AND 1 = 0";
             proof += " AND gc.global_weekly_challenge_id = :globalChallenge";
         }
-        if (keyword != null && !keyword.isBlank()) {
+
+        private void keyword(String keyword) {
+            if (keyword == null || keyword.isBlank()) {
+                return;
+            }
             params.addValue("search", "%" + keyword.replace("!", "!!").replace("%", "!%")
                 .replace("_", "!_") + "%");
             // The same visible author label is searched; deleted members' old nicknames are not exposed.
@@ -154,12 +205,19 @@ public class AdminFeedService {
                 + " OR r.exercise_name LIKE :search ESCAPE '!')";
             proof += " AND (" + nickname + " LIKE :search ESCAPE '!' OR c.title LIKE :search ESCAPE '!')";
         }
-        if (after != null) {
+
+        private void after(Cursor after) {
+            if (after == null) {
+                return;
+            }
             params.addValue("at", after.at()).addValue("afterType", after.type()).addValue("afterId", after.id());
             activity += cursorCondition("CONCAT('', r.record_type)");
             proof += cursorCondition("'CHALLENGE'");
         }
-        return new FilterQuery(activity, proof, params, from, to);
+
+        private FilterQuery build() {
+            return new FilterQuery(activity, proof, params, from, to);
+        }
     }
 
     public Detail detail(String type, long id) {

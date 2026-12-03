@@ -7,6 +7,8 @@ const VIEWS = {
   groups: { path: "/admin/groups", title: "그룹 페이지" },
   reports: { path: "/admin/reports", title: "신고 처리" },
   announcements: { path: "/admin/announcements", title: "공지 푸시" },
+  notices: { path: "/admin/notices", title: "공지사항" },
+  feedbacks: { path: "/admin/feedbacks", title: "의견함" },
   stats: { path: "/admin/stats", title: "통계" },
   audit: { path: "/admin/audit", title: "작업 이력" },
 };
@@ -807,6 +809,167 @@ async function loadAnnouncements(reset) {
 /* ---------- 통계 ---------- */
 let statsLoading = false;
 
+/* ---------- 공지사항 ---------- */
+const notices = { cursor: null, loading: false, generation: 0, editing: null, saving: false };
+
+function resetNoticeForm() {
+  notices.editing = null;
+  $("#notice-form").reset();
+  $("#notice-submit").textContent = "등록";
+  $("#notice-cancel").hidden = true;
+  $("#notice-editing").textContent = "";
+}
+
+function editNotice(item) {
+  notices.editing = item.id;
+  const form = $("#notice-form");
+  form.elements.title.value = item.title;
+  form.elements.content.value = item.content;
+  $("#notice-submit").textContent = "수정 저장";
+  $("#notice-cancel").hidden = false;
+  $("#notice-editing").textContent = `"${item.title}" 수정 중`;
+  form.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+async function saveNotice(event) {
+  event.preventDefault();
+  if (notices.saving) return;
+  const form = $("#notice-form");
+  const title = form.elements.title.value.trim();
+  const content = form.elements.content.value.trim();
+  if (!title || !content) {
+    message("#notice-message", "제목과 내용을 입력해주세요.", true);
+    return;
+  }
+  const editing = notices.editing;
+  if (!window.confirm(editing ? "이 공지사항을 수정할까요? 앱에 바로 반영돼요." : "이 공지사항을 등록할까요? 앱에 바로 보여요.")) return;
+  notices.saving = true;
+  $("#notice-submit").disabled = true;
+  try {
+    await api(editing ? `/api/v1/admin/notices/${editing}` : "/api/v1/admin/notices", {
+      method: editing ? "PUT" : "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ title, content }),
+    });
+    message("#notice-message", editing ? "공지사항을 수정했어요." : "공지사항을 등록했어요.");
+    resetNoticeForm();
+    loadNotices(true);
+  } catch (error) {
+    message("#notice-message", error.message, true);
+  } finally {
+    notices.saving = false;
+    $("#notice-submit").disabled = !canWrite();
+  }
+}
+
+async function deleteNotice(item) {
+  if (!window.confirm(`"${item.title}" 공지사항을 삭제할까요? 앱에서 바로 사라져요.`)) return;
+  try {
+    await api(`/api/v1/admin/notices/${item.id}`, { method: "DELETE" });
+    if (notices.editing === item.id) resetNoticeForm();
+    message("#notice-message", "공지사항을 삭제했어요.");
+    loadNotices(true);
+  } catch (error) {
+    message("#notice-message", error.message, true);
+  }
+}
+
+async function loadNotices(reset) {
+  if (notices.loading && !reset) return;
+  const generation = reset ? ++notices.generation : notices.generation;
+  notices.loading = true;
+  if (reset) notices.cursor = null;
+  const params = new URLSearchParams({ size: "20" });
+  if (notices.cursor) params.set("cursor", notices.cursor);
+  try {
+    const page = await api(`/api/v1/admin/notices?${params}`);
+    if (generation !== notices.generation) return;
+    if (reset) $("#notice-rows").replaceChildren();
+    page.items.forEach((item) => {
+      const row = el("tr");
+      const text = el("td");
+      const body = el("div", "muted notice-content", item.content);
+      text.append(el("strong", null, item.title), body);
+      const actions = el("td", "row-actions");
+      if (canWrite()) {
+        const edit = el("button", "secondary-button", "수정");
+        edit.type = "button";
+        edit.addEventListener("click", () => editNotice(item));
+        const remove = el("button", "danger-button", "삭제");
+        remove.type = "button";
+        remove.addEventListener("click", () => deleteNotice(item));
+        actions.append(edit, remove);
+      }
+      const updated = item.updatedBy ? `${fmt(item.updatedAt)} · ${item.updatedBy}` : "-";
+      row.append(el("td", null, fmt(item.publishedAt)), text, el("td", null, item.createdBy),
+        el("td", "muted", updated), actions);
+      $("#notice-rows").append(row);
+    });
+    if (reset && page.items.length === 0) {
+      const row = el("tr");
+      const cell = el("td", "muted", "게시 중인 공지사항이 없어요.");
+      cell.colSpan = 5;
+      row.append(cell);
+      $("#notice-rows").append(row);
+    }
+    notices.cursor = page.nextCursor;
+    $("#notice-more").hidden = !page.hasMore;
+  } catch (error) {
+    if (generation === notices.generation) message("#notice-message", error.message, true);
+  } finally {
+    if (generation === notices.generation) notices.loading = false;
+  }
+}
+
+/* ---------- 의견함 ---------- */
+const feedbacks = { cursor: null, loading: false, generation: 0 };
+const FEEDBACK_LABELS = {
+  IMPROVEMENT: ["개선", ""],
+  FEATURE_REQUEST: ["기능 제안", "ok"],
+  BUG: ["오류", "warn"],
+  OTHER: ["기타", "off"],
+};
+
+async function loadFeedbacks(reset) {
+  if (feedbacks.loading && !reset) return;
+  const generation = reset ? ++feedbacks.generation : feedbacks.generation;
+  feedbacks.loading = true;
+  if (reset) feedbacks.cursor = null;
+  const params = new URLSearchParams({ size: "30" });
+  const type = $("#feedback-filters").elements.type.value;
+  if (type) params.set("type", type);
+  if (feedbacks.cursor) params.set("cursor", feedbacks.cursor);
+  try {
+    const page = await api(`/api/v1/admin/feedbacks?${params}`);
+    if (generation !== feedbacks.generation) return;
+    if (reset) $("#feedback-rows").replaceChildren();
+    page.items.forEach((item) => {
+      const row = el("tr");
+      const [label, tone] = FEEDBACK_LABELS[item.feedbackType] ?? [item.feedbackType, ""];
+      const kind = el("td");
+      kind.append(chip(label, tone));
+      const member = el("td");
+      member.append(el("div", null, item.memberWithdrawn ? "탈퇴한 회원" : item.nickname ?? "-"),
+        el("div", "muted", item.memberId));
+      row.append(el("td", null, fmt(item.createdAt)), kind, el("td", "notice-content", item.content), member);
+      $("#feedback-rows").append(row);
+    });
+    if (reset && page.items.length === 0) {
+      const row = el("tr");
+      const cell = el("td", "muted", "들어온 의견이 없어요.");
+      cell.colSpan = 4;
+      row.append(cell);
+      $("#feedback-rows").append(row);
+    }
+    feedbacks.cursor = page.nextCursor;
+    $("#feedback-more").hidden = !page.hasMore;
+  } catch (error) {
+    if (generation === feedbacks.generation) message("#feedback-message", error.message, true);
+  } finally {
+    if (generation === feedbacks.generation) feedbacks.loading = false;
+  }
+}
+
 function pct(value) {
   return value === null || value === undefined ? "" : `${value}%`;
 }
@@ -936,6 +1099,12 @@ const LOADERS = {
     if (!canWrite()) message("#announce-message", "조회 전용 권한이라 공지를 보낼 수 없어요.");
     loadAnnouncements(true);
   },
+  notices: () => {
+    $("#notice-submit").disabled = !canWrite();
+    if (!canWrite()) message("#notice-message", "조회 전용 권한이라 공지사항을 쓸 수 없어요.");
+    loadNotices(true);
+  },
+  feedbacks: () => loadFeedbacks(true),
   stats: () => loadStats(),
   audit: () => loadAudit(true),
 };
@@ -976,22 +1145,27 @@ document.querySelectorAll("#report-tabs [data-state]").forEach((tab) =>
   }),
 );
 $("#report-more").addEventListener("click", () => loadReports(false));
+function selectReportKind(kind) {
+  reports.kind = kind;
+  document.querySelectorAll("#report-kinds [data-kind]").forEach((other) => {
+    const active = other.dataset.kind === kind;
+    other.classList.toggle("active", active);
+    other.setAttribute("aria-pressed", String(active));
+  });
+  $("#report-intro").textContent = reports.kind === "comments"
+    ? "신고된 댓글을 확인하고 숨기거나 기각해요. 숨기면 그 댓글만 삭제돼요."
+    : "신고된 기록을 확인하고 숨기거나 기각해요. 숨기면 기록과 댓글, 그룹 공유가 함께 삭제돼요.";
+}
 document.querySelectorAll("#report-kinds [data-kind]").forEach((tab) =>
   tab.addEventListener("click", () => {
-    reports.kind = tab.dataset.kind;
-    document.querySelectorAll("#report-kinds [data-kind]").forEach((other) => {
-      const active = other === tab;
-      other.classList.toggle("active", active);
-      other.setAttribute("aria-pressed", String(active));
-    });
-    $("#report-intro").textContent = reports.kind === "comments"
-      ? "신고된 댓글을 확인하고 숨기거나 기각해요. 숨기면 그 댓글만 삭제돼요."
-      : "신고된 기록을 확인하고 숨기거나 기각해요. 숨기면 기록과 댓글, 그룹 공유가 함께 삭제돼요.";
+    selectReportKind(tab.dataset.kind);
     message("#report-message");
     loadReportSummary();
     loadReports(true);
   }),
 );
+// Slack 신고 알림의 "콘솔에서 보기"는 /admin/reports?kind=comments 처럼 탭을 지정해 연다(LLD-0040).
+if (new URLSearchParams(location.search).get("kind") === "comments") selectReportKind("comments");
 $("#group-filters").addEventListener("submit", (event) => {
   event.preventDefault();
   loadGroups(true);
@@ -1015,6 +1189,15 @@ $("#announce-form").addEventListener("input", (event) => {
 $("#announce-preview").addEventListener("click", previewAnnouncement);
 $("#announce-form").addEventListener("submit", sendAnnouncement);
 $("#announce-more").addEventListener("click", () => loadAnnouncements(false));
+$("#notice-form").addEventListener("submit", saveNotice);
+$("#notice-cancel").addEventListener("click", resetNoticeForm);
+$("#notice-more").addEventListener("click", () => loadNotices(false));
+$("#feedback-filters").addEventListener("change", () => loadFeedbacks(true));
+$("#feedback-filters").addEventListener("submit", (event) => {
+  event.preventDefault();
+  loadFeedbacks(true);
+});
+$("#feedback-more").addEventListener("click", () => loadFeedbacks(false));
 $("#stats-refresh").addEventListener("click", loadStats);
 $("#audit-filters").addEventListener("submit", (event) => {
   event.preventDefault();

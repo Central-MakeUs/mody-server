@@ -1,5 +1,6 @@
 package cmc.mody.admin.application;
 
+import cmc.mody.admin.application.dto.AdminWeeklyChallengeFilter;
 import cmc.mody.common.api.exception.GeneralException;
 import cmc.mody.common.api.status.ErrorStatus;
 import java.nio.charset.StandardCharsets;
@@ -53,24 +54,43 @@ public class AdminChallengeOverviewService {
         """;
     private final NamedParameterJdbcTemplate jdbc;
 
-    public Page list(LocalDate from, LocalDate to, Long groupId, String phase, String keyword,
-        String cursor, int size) {
+    public Page list(AdminWeeklyChallengeFilter filter, String cursor, int size) {
         LocalDate today = LocalDate.now(ZoneId.of("Asia/Seoul"));
-        from = from == null ? today.minusDays(90) : from;
-        to = to == null ? today.plusDays(30) : to;
-        phase = phase == null ? "ALL" : phase;
-        if (from.isAfter(to) || ChronoUnit.DAYS.between(from, to) > 365 || size < 1 || size > 100
-            || !PHASES.contains(phase) || (groupId != null && groupId <= 0)
-            || (keyword != null && keyword.length() > 100)) {
+        LocalDate from = filter.from() == null ? today.minusDays(90) : filter.from();
+        LocalDate to = filter.to() == null ? today.plusDays(30) : filter.to();
+        String phase = filter.phase() == null ? "ALL" : filter.phase();
+        validateFilter(new AdminWeeklyChallengeFilter(from, to, filter.groupId(), phase, filter.keyword()), size);
+        validateGroupExists(filter.groupId());
+        var params = new MapSqlParameterSource().addValue("from", from).addValue("to", to)
+            .addValue("today", today).addValue("limit", size + 1);
+        String base = baseQuery(filter.groupId(), filter.keyword(), params);
+        Summary summary = summarize(base, params);
+        List<Definition> rows = findDefinitions(base, phaseCondition(phase, cursor, params), params);
+        boolean hasMore = rows.size() > size;
+        List<Definition> definitions = hasMore ? rows.subList(0, size) : rows;
+        return new Page(toItems(definitions, today), countInPhase(summary, phase), summary, hasMore,
+            hasMore ? encode(definitions.getLast()) : null, from, to, "Asia/Seoul");
+    }
+
+    private static void validateFilter(AdminWeeklyChallengeFilter filter, int size) {
+        if (filter.from().isAfter(filter.to()) || ChronoUnit.DAYS.between(filter.from(), filter.to()) > 365
+            || size < 1 || size > 100 || !PHASES.contains(filter.phase())
+            || (filter.groupId() != null && filter.groupId() <= 0)
+            || (filter.keyword() != null && filter.keyword().length() > 100)) {
             throw new GeneralException(ErrorStatus.BAD_REQUEST);
         }
+    }
+
+    private void validateGroupExists(Long groupId) {
         if (groupId != null && jdbc.queryForObject(
             "SELECT COUNT(*) FROM mody_group WHERE id = :id AND status = 'ACTIVE' AND deleted_at IS NULL",
             new MapSqlParameterSource("id", groupId), Long.class) == 0) {
             throw new GeneralException(ErrorStatus.GROUP_NOT_FOUND);
         }
-        var params = new MapSqlParameterSource().addValue("from", from).addValue("to", to)
-            .addValue("today", today).addValue("limit", size + 1);
+    }
+
+    /** 전역 원본과 그룹 전용 챌린지를 합친 목록. 그룹을 고르면 그 그룹의 진행 항목만 본다. */
+    private static String baseQuery(Long groupId, String keyword, MapSqlParameterSource params) {
         String common = " AND starts_on <= :to AND ends_on >= :from";
         String global = GLOBAL + common, group = GROUP + common;
         if (groupId == null) {
@@ -86,24 +106,24 @@ public class AdminChallengeOverviewService {
             global += " AND (c.title LIKE :search ESCAPE '!' OR c.description LIKE :search ESCAPE '!')";
             group += " AND (c.title LIKE :search ESCAPE '!' OR c.description LIKE :search ESCAPE '!')";
         }
-        String base = "SELECT * FROM (" + global + " UNION ALL " + group + ") weekly";
-        Summary summary = jdbc.queryForObject("SELECT COUNT(*) AS total, "
+        return "SELECT * FROM (" + global + " UNION ALL " + group + ") weekly";
+    }
+
+    private Summary summarize(String base, MapSqlParameterSource params) {
+        return jdbc.queryForObject("SELECT COUNT(*) AS total, "
             + "COALESCE(SUM(CASE WHEN starts_on <= :today AND ends_on >= :today THEN 1 ELSE 0 END), 0) AS active, "
             + "COALESCE(SUM(CASE WHEN starts_on > :today THEN 1 ELSE 0 END), 0) AS upcoming, "
             + "COALESCE(SUM(CASE WHEN ends_on < :today THEN 1 ELSE 0 END), 0) AS ended FROM ("
             + base + ") counts", params, (rs, n) -> new Summary(rs.getLong("total"), rs.getLong("active"),
                 rs.getLong("upcoming"), rs.getLong("ended")));
+    }
+
+    private static String phaseCondition(String phase, String cursor, MapSqlParameterSource params) {
         String condition = switch (phase) {
             case "ACTIVE" -> "starts_on <= :today AND ends_on >= :today";
             case "UPCOMING" -> "starts_on > :today";
             case "ENDED" -> "ends_on < :today";
             default -> "1 = 1";
-        };
-        long total = switch (phase) {
-            case "ACTIVE" -> summary.activeCount();
-            case "UPCOMING" -> summary.upcomingCount();
-            case "ENDED" -> summary.endedCount();
-            default -> summary.totalCount();
         };
         Cursor after = decode(cursor);
         if (after != null) {
@@ -111,16 +131,30 @@ public class AdminChallengeOverviewService {
             condition += " AND (starts_on < :at OR (starts_on = :at AND (kind < :kind"
                 + " OR (kind = :kind AND id < :id))))";
         }
-        List<Definition> rows = jdbc.query(base + " WHERE " + condition
+        return condition;
+    }
+
+    private static long countInPhase(Summary summary, String phase) {
+        return switch (phase) {
+            case "ACTIVE" -> summary.activeCount();
+            case "UPCOMING" -> summary.upcomingCount();
+            case "ENDED" -> summary.endedCount();
+            default -> summary.totalCount();
+        };
+    }
+
+    private List<Definition> findDefinitions(String base, String condition, MapSqlParameterSource params) {
+        return jdbc.query(base + " WHERE " + condition
             + " ORDER BY starts_on DESC, kind DESC, id DESC LIMIT :limit", params,
             (rs, n) -> new Definition(Long.toString(rs.getLong("id")), rs.getString("kind"),
                 rs.getString("title"), rs.getString("description"), rs.getDate("starts_on").toLocalDate(),
                 rs.getDate("ends_on").toLocalDate(), stringId(rs.getObject("global_id")),
                 stringId(rs.getObject("group_id")), rs.getString("group_name")));
-        boolean hasMore = rows.size() > size;
-        List<Definition> definitions = hasMore ? rows.subList(0, size) : rows;
+    }
+
+    private List<Item> toItems(List<Definition> definitions, LocalDate today) {
         Map<String, Counts> counts = statistics(definitions);
-        List<Item> items = definitions.stream().map(row -> {
+        return definitions.stream().map(row -> {
             Counts count = counts.getOrDefault(row.kind() + ":" + row.id(), new Counts(0, 0, 0, 0));
             String state = row.startsOn().isAfter(today) ? "UPCOMING"
                 : row.endsOn().isBefore(today) ? "ENDED" : "ACTIVE";
@@ -128,8 +162,6 @@ public class AdminChallengeOverviewService {
                 row.globalId(), row.groupId(), row.groupName(), state, count.linked(), count.proofs(),
                 count.participants(), count.participatingGroups());
         }).toList();
-        return new Page(items, total, summary, hasMore,
-            hasMore ? encode(definitions.getLast()) : null, from, to, "Asia/Seoul");
     }
 
     private Map<String, Counts> statistics(List<Definition> definitions) {

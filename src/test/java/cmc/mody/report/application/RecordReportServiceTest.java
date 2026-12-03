@@ -1,5 +1,6 @@
 package cmc.mody.report.application;
 
+import cmc.mody.report.application.dto.RecordReportResult;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -19,6 +20,7 @@ import cmc.mody.record.domain.ActivityRecord;
 import cmc.mody.record.domain.ActivityRecordGroup;
 import cmc.mody.record.infrastructure.repository.ActivityRecordGroupRepository;
 import cmc.mody.record.infrastructure.repository.ActivityRecordRepository;
+import cmc.mody.report.application.event.ReportFiledEvent;
 import cmc.mody.report.domain.RecordReport;
 import cmc.mody.report.infrastructure.repository.RecordReportRepository;
 import java.math.BigDecimal;
@@ -33,11 +35,15 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 
 @ExtendWith(MockitoExtension.class)
 class RecordReportServiceTest {
     @Mock
     private IdGenerator idGenerator;
+
+    @Mock
+    private ApplicationEventPublisher events;
 
     @Mock
     private MemberRepository memberRepository;
@@ -85,13 +91,14 @@ class RecordReportServiceTest {
         given(recordReportRepository.save(any(RecordReport.class)))
             .willAnswer(invocation -> invocation.getArgument(0));
 
-        RecordReportService.RecordReportResult result = service.reportRecord(1L, 10L, 100L);
+        RecordReportResult result = service.reportRecord(1L, 10L, 100L);
 
         assertThat(result.reportId()).isEqualTo(300L);
         assertThat(result.recordId()).isEqualTo(100L);
         then(recordReportRepository).should().save(recordReportCaptor.capture());
         assertThat(recordReportCaptor.getValue().getReporterMemberId()).isEqualTo(1L);
         assertThat(recordReportCaptor.getValue().getRecordId()).isEqualTo(100L);
+        then(events).should().publishEvent(ReportFiledEvent.record(100L, 300L));
     }
 
     @Test
@@ -116,11 +123,12 @@ class RecordReportServiceTest {
         given(recordReportRepository.findByReporterMemberIdAndRecordIdAndDeletedAtIsNull(1L, 100L))
             .willReturn(Optional.of(new RecordReport(300L, 1L, 100L)));
 
-        RecordReportService.RecordReportResult result = service.reportRecord(1L, 10L, 100L);
+        RecordReportResult result = service.reportRecord(1L, 10L, 100L);
 
         assertThat(result.reportId()).isEqualTo(300L);
         assertThat(result.recordId()).isEqualTo(100L);
         then(recordReportRepository).should(org.mockito.Mockito.never()).save(any());
+        then(events).shouldHaveNoInteractions();
     }
 
     @Test
@@ -145,11 +153,14 @@ class RecordReportServiceTest {
         return new RecordReportService(
             idGenerator,
             memberRepository,
-            modyGroupRepository,
-            groupMemberRepository,
-            activityRecordRepository,
-            activityRecordGroupRepository,
-            recordReportRepository
+            new ReportTargetValidator(
+                modyGroupRepository,
+                groupMemberRepository,
+                activityRecordRepository,
+                activityRecordGroupRepository
+            ),
+            recordReportRepository,
+            events
         );
     }
 

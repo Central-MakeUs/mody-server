@@ -109,12 +109,21 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
 
     boolean existsByDedupeKeyAndReferenceIdAndDeletedAtIsNull(String dedupeKey, Long referenceId);
 
-    List<Notification> findByNotificationTypeAndReferenceIdAndReceiverMemberIdInAndCreatedAtGreaterThanEqualAndCreatedAtLessThanAndDeletedAtIsNull(
-        NotificationType notificationType,
-        Long referenceId,
-        Collection<Long> receiverMemberIds,
-        LocalDateTime createdAtStart,
-        LocalDateTime createdAtEnd
+    @Query("""
+        select n from Notification n
+         where n.notificationType = :notificationType
+           and n.referenceId = :referenceId
+           and n.receiverMemberId in :receiverMemberIds
+           and n.createdAt >= :createdAtStart
+           and n.createdAt < :createdAtEnd
+           and n.deletedAt is null
+        """)
+    List<Notification> findSentToReceiversBetween(
+        @Param("notificationType") NotificationType notificationType,
+        @Param("referenceId") Long referenceId,
+        @Param("receiverMemberIds") Collection<Long> receiverMemberIds,
+        @Param("createdAtStart") LocalDateTime createdAtStart,
+        @Param("createdAtEnd") LocalDateTime createdAtEnd
     );
 
     @Query(value = """

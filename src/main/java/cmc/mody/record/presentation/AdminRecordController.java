@@ -3,6 +3,7 @@ package cmc.mody.record.presentation;
 import cmc.mody.common.admin.AdminAccessService;
 import cmc.mody.common.api.ApiResponse;
 import cmc.mody.record.application.AdminRecordService;
+import cmc.mody.record.application.AdminRecordService.AdminRecordResult;
 import cmc.mody.record.domain.RecordType;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.AssertTrue;
@@ -49,7 +50,8 @@ public class AdminRecordController {
         @Valid @RequestBody AdminRecordUpdateRequest request
     ) {
         adminAccessService.validate(adminApiKey);
-        return ApiResponse.ok(AdminRecordResponse.from(adminRecordService.updateRecord(groupId, recordId, request.toCommand())));
+        AdminRecordResult result = adminRecordService.updateRecord(groupId, recordId, request.toCommand());
+        return ApiResponse.ok(AdminRecordResponse.from(result));
     }
 
     @DeleteMapping("/{recordId}")

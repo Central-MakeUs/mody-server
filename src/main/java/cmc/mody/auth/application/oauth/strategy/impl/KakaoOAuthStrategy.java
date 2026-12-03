@@ -41,9 +41,9 @@ public class KakaoOAuthStrategy implements OAuthStrategy {
         return new OAuthProfile(
             getType(),
             String.valueOf(user.id()),
-            user.account() == null ? null : user.account().email(),
-            user.properties() == null ? null : user.properties().nickname(),
-            user.properties() == null ? null : user.properties().profileImage()
+            user.email(),
+            user.nickname(),
+            user.profileImageUrl()
         );
     }
 }

@@ -6,6 +6,7 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.Index;
 import jakarta.persistence.Table;
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -53,5 +54,9 @@ public class GlobalWeeklyChallenge extends BaseEntity {
     public void updatePeriod(LocalDate startsOn, LocalDate endsOn) {
         this.startsOn = startsOn;
         this.endsOn = endsOn;
+    }
+
+    public int remainingDaysFrom(LocalDate today) {
+        return Math.toIntExact(ChronoUnit.DAYS.between(today, endsOn));
     }
 }

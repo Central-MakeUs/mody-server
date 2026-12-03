@@ -8,13 +8,14 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
 import static org.mockito.Mockito.never;
 
-import cmc.mody.challenge.application.StepChallengeService.StepChallengeChangeCommand;
-import cmc.mody.challenge.application.StepChallengeService.StepChallengeChangeResult;
-import cmc.mody.challenge.application.StepChallengeService.StepChallengeStatusResult;
-import cmc.mody.challenge.application.StepChallengeService.StepRankingListResult;
-import cmc.mody.challenge.application.StepChallengeService.StepRecordUpsertCommand;
-import cmc.mody.challenge.application.StepChallengeService.StepRecordUpsertResult;
-import cmc.mody.challenge.application.StepChallengeService.WalkedRegionListResult;
+import cmc.mody.challenge.application.dto.StepChallengeChangeCommand;
+import cmc.mody.challenge.application.dto.StepChallengeChangeResult;
+import cmc.mody.challenge.application.dto.StepChallengeOptionListResult;
+import cmc.mody.challenge.application.dto.StepChallengeStatusResult;
+import cmc.mody.challenge.application.dto.StepRankingListResult;
+import cmc.mody.challenge.application.dto.StepRecordUpsertCommand;
+import cmc.mody.challenge.application.dto.StepRecordUpsertResult;
+import cmc.mody.challenge.application.dto.WalkedRegionListResult;
 import cmc.mody.challenge.domain.Challenge;
 import cmc.mody.challenge.domain.ChallengeType;
 import cmc.mody.challenge.domain.GroupChallenge;
@@ -85,7 +86,6 @@ class StepChallengeServiceTest {
     @Captor
     private ArgumentCaptor<GroupChallenge> groupChallengeCaptor;
 
-
     @Test
     @DisplayName("현재 걸음수 챌린지는 그룹 챌린지와 누적 걸음수를 반환한다.")
     void getCurrentStepChallenge() {
@@ -130,7 +130,7 @@ class StepChallengeServiceTest {
             GroupChallengeStatus.IN_PROGRESS
         )).willReturn(Optional.empty());
         given(groupChallengeRepository
-            .findFirstByGroupIdAndChallengeIdInAndGroupChallengeStatusAndDeletedAtIsNullOrderByCompletedAtDescIdDesc(
+            .findLatestByStatus(
                 10L,
                 List.of(1L),
                 GroupChallengeStatus.COMPLETED
@@ -362,7 +362,7 @@ class StepChallengeServiceTest {
                 stepDetail(1L, "인천", 150_000)
             ));
 
-        StepChallengeService.StepChallengeOptionListResult result = service.getStepChallengeOptions(1L, 10L);
+        StepChallengeOptionListResult result = service.getStepChallengeOptions(1L, 10L);
 
         assertThat(result.options())
             .extracting("challengeId", "title", "destination", "targetStepCount", "selected", "completed")
@@ -438,7 +438,7 @@ class StepChallengeServiceTest {
             GroupChallengeStatus.IN_PROGRESS
         )).willReturn(Optional.empty());
         given(groupChallengeRepository
-            .findFirstByGroupIdAndChallengeIdInAndGroupChallengeStatusAndDeletedAtIsNullOrderByCompletedAtDescIdDesc(
+            .findLatestByStatus(
                 10L,
                 List.of(1L),
                 GroupChallengeStatus.COMPLETED

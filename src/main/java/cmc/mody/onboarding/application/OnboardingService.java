@@ -8,13 +8,17 @@ import cmc.mody.member.domain.WeightRecord;
 import cmc.mody.member.infrastructure.repository.MemberRepository;
 import cmc.mody.member.infrastructure.repository.WeightRecordRepository;
 import cmc.mody.notification.application.NotificationPreferenceService;
-import cmc.mody.notification.domain.MealType;
 import cmc.mody.notification.domain.NotificationSetting;
+import cmc.mody.onboarding.application.dto.HealthConnectionCommand;
+import cmc.mody.onboarding.application.dto.HealthConnectionResult;
+import cmc.mody.onboarding.application.dto.NotificationSetupCommand;
+import cmc.mody.onboarding.application.dto.NotificationSetupResult;
+import cmc.mody.onboarding.application.dto.ProfileSetupCommand;
+import cmc.mody.onboarding.application.dto.ProfileSetupResult;
+import cmc.mody.onboarding.application.dto.WeightSetupCommand;
+import cmc.mody.onboarding.application.dto.WeightSetupResult;
 import java.math.BigDecimal;
-import java.time.DayOfWeek;
 import java.time.LocalDate;
-import java.time.LocalTime;
-import java.util.List;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -32,23 +36,10 @@ public class OnboardingService {
     @Transactional
     public ProfileSetupResult setupProfile(Long memberId, ProfileSetupCommand command) {
         Member member = getMember(memberId);
-
-        if (member.isPersonalInfoCompleted()) {
-            throw new GeneralException(ErrorStatus.MEMBER_PROFILE_ALREADY_COMPLETED);
-        }
-
         member.completeProfile(command.nickname(), command.birthDate(), command.targetWeightKg());
-        WeightRecord weightRecord = saveWeightRecord(memberId, command.currentWeightKg());
-        notificationPreferenceService.saveInitialNotificationSetting(
-            memberId,
-            hasMealReminder(command.mealSchedules()),
-            command.mealSchedules().stream()
-                .map(MealScheduleCommand::toPreferenceCommand)
-                .toList(),
-            true,
-            null
-        );
-        saveExerciseSchedules(memberId, command.exerciseSchedules());
+        WeightRecord weightRecord = saveTodayWeight(memberId, command.currentWeightKg(), LocalDate.now());
+        saveInitialNotificationSetting(memberId, command);
+        saveInitialExerciseSchedules(memberId, command);
 
         log.info("onboarding profile completed mealSchedules={} exerciseSchedules={}",
             command.mealSchedules().size(), command.exerciseSchedules().size());
@@ -59,7 +50,7 @@ public class OnboardingService {
     public WeightSetupResult setupWeight(Long memberId, WeightSetupCommand command) {
         Member member = getMember(memberId);
         member.updateTargetWeight(command.targetWeightKg());
-        WeightRecord weightRecord = saveWeightRecord(memberId, command.currentWeightKg());
+        WeightRecord weightRecord = saveTodayWeight(memberId, command.currentWeightKg(), LocalDate.now());
         return WeightSetupResult.from(weightRecord);
     }
 
@@ -68,11 +59,7 @@ public class OnboardingService {
         getMember(memberId);
         NotificationSetting notificationSetting = notificationPreferenceService.saveInitialReminderFlags(
             memberId,
-            new NotificationPreferenceService.ReminderFlagCommand(
-                command.recordReminderEnabled(),
-                command.commentNotificationEnabled(),
-                command.challengeNotificationEnabled()
-            )
+            command.toReminderFlagCommand()
         );
         return new NotificationSetupResult(notificationSetting.getId(), command.recordReminderEnabled());
     }
@@ -90,106 +77,30 @@ public class OnboardingService {
             .orElseThrow(() -> new GeneralException(ErrorStatus.MEMBER_NOT_FOUND));
     }
 
-    private WeightRecord saveWeightRecord(Long memberId, BigDecimal currentWeightKg) {
+    /** 온보딩 체중은 오늘 날짜로 남기고, 가장 최근 기록과의 차이를 변화량으로 둔다. */
+    private WeightRecord saveTodayWeight(Long memberId, BigDecimal currentWeightKg, LocalDate today) {
         BigDecimal changeFromPreviousKg = weightRecordRepository
             .findTopByMemberIdAndDeletedAtIsNullOrderByRecordedOnDescCreatedAtDesc(memberId)
-            .map(previous -> currentWeightKg.subtract(previous.getWeightKg()))
+            .map(previous -> previous.changeTo(currentWeightKg))
             .orElse(BigDecimal.ZERO);
-
         return weightRecordRepository.save(new WeightRecord(
             idGenerator.nextId(),
             memberId,
-            LocalDate.now(),
+            today,
             currentWeightKg,
             changeFromPreviousKg
         ));
     }
 
-    private boolean hasMealReminder(List<MealScheduleCommand> mealSchedules) {
-        return mealSchedules.stream()
-            .anyMatch(schedule -> !schedule.skipped() && schedule.time() != null);
-    }
-
-    private void saveExerciseSchedules(Long memberId, List<ExerciseScheduleCommand> exerciseSchedules) {
-        notificationPreferenceService.saveInitialExerciseSchedules(
+    private void saveInitialNotificationSetting(Long memberId, ProfileSetupCommand command) {
+        notificationPreferenceService.saveInitialNotificationSetting(
             memberId,
-            exerciseSchedules.stream()
-                .map(ExerciseScheduleCommand::toPreferenceCommand)
-                .toList()
+            command.hasMealReminder(),
+            command.toMealPreferenceCommands()
         );
     }
 
-    public record ProfileSetupCommand(
-        String nickname,
-        LocalDate birthDate,
-        BigDecimal currentWeightKg,
-        BigDecimal targetWeightKg,
-        List<MealScheduleCommand> mealSchedules,
-        List<ExerciseScheduleCommand> exerciseSchedules
-    ) {
-    }
-
-    public record MealScheduleCommand(
-        MealType mealType,
-        LocalTime time,
-        boolean skipped
-    ) {
-        private NotificationPreferenceService.MealScheduleCommand toPreferenceCommand() {
-            return new NotificationPreferenceService.MealScheduleCommand(mealType, time, skipped);
-        }
-    }
-
-    public record ExerciseScheduleCommand(
-        DayOfWeek dayOfWeek,
-        LocalTime time
-    ) {
-        private NotificationPreferenceService.ExerciseScheduleCommand toPreferenceCommand() {
-            return new NotificationPreferenceService.ExerciseScheduleCommand(dayOfWeek, time);
-        }
-    }
-
-    public record WeightSetupCommand(
-        BigDecimal currentWeightKg,
-        BigDecimal targetWeightKg
-    ) {
-    }
-
-    public record NotificationSetupCommand(
-        boolean recordReminderEnabled,
-        boolean commentNotificationEnabled,
-        boolean challengeNotificationEnabled
-    ) {
-    }
-
-    public record HealthConnectionCommand(boolean connected) {
-    }
-
-    public record ProfileSetupResult(
-        Long memberId,
-        Long weightRecordId,
-        boolean personalInfoCompleted
-    ) {
-    }
-
-    public record WeightSetupResult(
-        Long weightRecordId,
-        LocalDate recordedOn,
-        BigDecimal weightKg,
-        BigDecimal changeFromPreviousKg
-    ) {
-        public static WeightSetupResult from(WeightRecord weightRecord) {
-            return new WeightSetupResult(
-                weightRecord.getId(),
-                weightRecord.getRecordedOn(),
-                weightRecord.getWeightKg(),
-                weightRecord.getChangeFromPreviousKg()
-            );
-        }
-    }
-
-    public record NotificationSetupResult(Long notificationSettingId, boolean enabled) {
-    }
-
-    public record HealthConnectionResult(boolean connected) {
+    private void saveInitialExerciseSchedules(Long memberId, ProfileSetupCommand command) {
+        notificationPreferenceService.saveInitialExerciseSchedules(memberId, command.toExercisePreferenceCommands());
     }
 }

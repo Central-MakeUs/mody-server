@@ -81,20 +81,13 @@ public class ImageVariant extends BaseEntity {
         this.attemptCount++;
     }
 
-    public void markReady(
-        String thumbnailKey,
-        String displayKey,
-        long originalBytes,
-        long thumbnailBytes,
-        long displayBytes,
-        LocalDateTime processedAt
-    ) {
+    public void markReady(StoredVariants stored, LocalDateTime processedAt) {
         this.variantStatus = ImageVariantStatus.READY;
-        this.thumbnailKey = thumbnailKey;
-        this.displayKey = displayKey;
-        this.originalBytes = originalBytes;
-        this.thumbnailBytes = thumbnailBytes;
-        this.displayBytes = displayBytes;
+        this.thumbnailKey = stored.thumbnailKey();
+        this.displayKey = stored.displayKey();
+        this.originalBytes = stored.originalBytes();
+        this.thumbnailBytes = stored.thumbnailBytes();
+        this.displayBytes = stored.displayBytes();
         this.processedAt = processedAt;
         this.nextAttemptAt = null;
         this.lastError = null;

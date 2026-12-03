@@ -14,7 +14,7 @@ public class NotificationLinkResolver {
             case GROUP_MEMBER_JOINED -> groupHome(NotificationPayload.requireLong(payload, "groupId"));
             case EXERCISE_REMINDER -> "/records/exercise";
             case MEAL_REMINDER -> "/records/meal";
-            case COMMENT_CREATED -> recordDetail(NotificationPayload.requireLong(payload, "recordId"));
+            case COMMENT_CREATED -> commentRecordDetail(payload);
             case GROUP_RECORD_STREAK_RISK -> groupHome(NotificationPayload.requireLong(payload, "groupId"));
             case BUDDY_NUDGE -> groupHome(NotificationPayload.requireLong(payload, "groupId"));
             case STEP_CHALLENGE_COMPLETED -> stepChallenge(groupIdFromPayloadOrReference(payload, event));
@@ -68,6 +68,16 @@ public class NotificationLinkResolver {
 
     private String recordDetail(Long recordId) {
         return recordId == null ? "/records" : "/records/%d".formatted(recordId);
+    }
+
+    /** 댓글이 달린 그룹의 기록 상세. groupId가 없는 예전 요청은 그룹 없는 경로를 유지한다. */
+    private String commentRecordDetail(Map<String, Object> payload) {
+        Long recordId = NotificationPayload.requireLong(payload, "recordId");
+        Object groupId = payload.get("groupId");
+        if (groupId instanceof Number numberValue) {
+            return groupRecordDetail(numberValue.longValue(), recordId);
+        }
+        return recordDetail(recordId);
     }
 
     private String groupRecordDetail(Long groupId, Long recordId) {

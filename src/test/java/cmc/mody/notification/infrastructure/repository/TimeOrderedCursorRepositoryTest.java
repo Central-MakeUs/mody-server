@@ -84,7 +84,9 @@ class TimeOrderedCursorRepositoryTest {
     }
 
     private void persistNotification(Long id, LocalDateTime createdAt) {
-        entityManager.persist(new Notification(id, 1L, NotificationType.COMMENT, "댓글", "새 댓글"));
+        entityManager.persist(
+            new Notification(id, 1L, NotificationType.COMMENT, "댓글", "새 댓글", LocalDateTime.now())
+        );
         entityManager.flush();
         entityManager.getEntityManager().createNativeQuery("update notification set created_at = :createdAt where id = :id")
             .setParameter("createdAt", createdAt)

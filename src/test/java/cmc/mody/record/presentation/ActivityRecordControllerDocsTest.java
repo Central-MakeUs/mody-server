@@ -1,5 +1,10 @@
 package cmc.mody.record.presentation;
 
+import cmc.mody.record.application.dto.ActivityCalendarResult;
+import cmc.mody.record.application.dto.ActivityDayResult;
+import cmc.mody.record.application.dto.RecordCursorResult;
+import cmc.mody.record.application.dto.RecordSummaryResult;
+import cmc.mody.record.application.dto.CursorRequest;
 import static cmc.mody.docs.ApiDocumentDescriptions.AUTHENTICATED_API;
 import static cmc.mody.docs.ApiDocumentDescriptions.CURSOR_PAGING;
 import static cmc.mody.docs.ApiDocumentDescriptions.IMAGE_UPLOAD_FLOW;
@@ -8,7 +13,6 @@ import static cmc.mody.docs.ApiDocumentUtils.commonResponseFields;
 import static com.epages.restdocs.apispec.MockMvcRestDocumentationWrapper.document;
 import static com.epages.restdocs.apispec.ResourceDocumentation.resource;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
@@ -28,15 +32,15 @@ import cmc.mody.common.api.exception.GeneralException;
 import cmc.mody.common.api.status.ErrorStatus;
 import cmc.mody.common.config.WebConfig;
 import cmc.mody.record.application.ActivityRecordService;
-import cmc.mody.record.application.ActivityRecordService.CommentCreateCommand;
-import cmc.mody.record.application.ActivityRecordService.CommentCreateResult;
-import cmc.mody.record.application.ActivityRecordService.CommentCursorResult;
-import cmc.mody.record.application.ActivityRecordService.CommentResult;
-import cmc.mody.record.application.ActivityRecordService.ImageCropRegionResult;
-import cmc.mody.record.application.ActivityRecordService.RecordCreateCommand;
-import cmc.mody.record.application.ActivityRecordService.RecordCreateResult;
-import cmc.mody.record.application.ActivityRecordService.RecordDetailPageResult;
-import cmc.mody.record.application.ActivityRecordService.RecordDetailResult;
+import cmc.mody.record.application.dto.CommentCreateCommand;
+import cmc.mody.record.application.dto.CommentCreateResult;
+import cmc.mody.record.application.dto.CommentCursorResult;
+import cmc.mody.record.application.dto.CommentResult;
+import cmc.mody.record.application.dto.ImageCropRegionResult;
+import cmc.mody.record.application.dto.RecordCreateCommand;
+import cmc.mody.record.application.dto.RecordCreateResult;
+import cmc.mody.record.application.dto.RecordDetailPageResult;
+import cmc.mody.record.application.dto.RecordDetailResult;
 import cmc.mody.record.domain.RecordType;
 import com.epages.restdocs.apispec.ResourceSnippetParameters;
 import java.math.BigDecimal;
@@ -112,17 +116,17 @@ class ActivityRecordControllerDocsTest {
     void getActivityCalendar() throws Exception {
         given(tokenProvider.getMemberIdByAccessToken("access-token")).willReturn(1L);
         given(activityRecordService.getActivityCalendar(eq(1L), eq(1L), any()))
-            .willReturn(new ActivityRecordService.ActivityCalendarResult(
+            .willReturn(new ActivityCalendarResult(
                 java.time.LocalDate.of(2026, 7, 12),
                 java.time.LocalDate.of(2026, 7, 18),
                 List.of(
-                    new ActivityRecordService.ActivityDayResult(java.time.LocalDate.of(2026, 7, 12), false),
-                    new ActivityRecordService.ActivityDayResult(java.time.LocalDate.of(2026, 7, 13), true),
-                    new ActivityRecordService.ActivityDayResult(java.time.LocalDate.of(2026, 7, 14), false),
-                    new ActivityRecordService.ActivityDayResult(java.time.LocalDate.of(2026, 7, 15), true),
-                    new ActivityRecordService.ActivityDayResult(java.time.LocalDate.of(2026, 7, 16), false),
-                    new ActivityRecordService.ActivityDayResult(java.time.LocalDate.of(2026, 7, 17), false),
-                    new ActivityRecordService.ActivityDayResult(java.time.LocalDate.of(2026, 7, 18), false)
+                    new ActivityDayResult(java.time.LocalDate.of(2026, 7, 12), false),
+                    new ActivityDayResult(java.time.LocalDate.of(2026, 7, 13), true),
+                    new ActivityDayResult(java.time.LocalDate.of(2026, 7, 14), false),
+                    new ActivityDayResult(java.time.LocalDate.of(2026, 7, 15), true),
+                    new ActivityDayResult(java.time.LocalDate.of(2026, 7, 16), false),
+                    new ActivityDayResult(java.time.LocalDate.of(2026, 7, 17), false),
+                    new ActivityDayResult(java.time.LocalDate.of(2026, 7, 18), false)
                 )
             ));
 
@@ -155,9 +159,9 @@ class ActivityRecordControllerDocsTest {
     @Test
     void getRecords() throws Exception {
         given(tokenProvider.getMemberIdByAccessToken("access-token")).willReturn(1L);
-        given(activityRecordService.getRecords(eq(1L), eq(1L), any(), any(), eq(20)))
-            .willReturn(new ActivityRecordService.RecordCursorResult(
-                List.of(new ActivityRecordService.RecordSummaryResult(
+        given(activityRecordService.getRecords(eq(1L), eq(1L), any(), eq(CursorRequest.of(null, 20))))
+            .willReturn(new RecordCursorResult(
+                List.of(new RecordSummaryResult(
                     10L,
                     cmc.mody.record.domain.RecordType.MEAL,
                     1L,
@@ -280,7 +284,7 @@ class ActivityRecordControllerDocsTest {
         given(tokenProvider.getMemberIdByAccessToken("access-token")).willReturn(1L);
         willThrow(new GeneralException(ErrorStatus.MEMBER_NOT_FOUND))
             .given(activityRecordService)
-            .getRecords(eq(1L), eq(1L), any(), any(), eq(20));
+            .getRecords(eq(1L), eq(1L), any(), eq(CursorRequest.of(null, 20)));
 
         mockMvc.perform(get("/api/v1/groups/{groupId}/records", 1L)
                 .header("Authorization", "Bearer access-token")
@@ -295,7 +299,7 @@ class ActivityRecordControllerDocsTest {
         given(tokenProvider.getMemberIdByAccessToken("access-token")).willReturn(1L);
         willThrow(new GeneralException(ErrorStatus.GROUP_NOT_FOUND))
             .given(activityRecordService)
-            .getRecords(eq(1L), eq(1L), any(), any(), eq(20));
+            .getRecords(eq(1L), eq(1L), any(), eq(CursorRequest.of(null, 20)));
 
         mockMvc.perform(get("/api/v1/groups/{groupId}/records", 1L)
                 .header("Authorization", "Bearer access-token")
@@ -310,7 +314,7 @@ class ActivityRecordControllerDocsTest {
         given(tokenProvider.getMemberIdByAccessToken("access-token")).willReturn(1L);
         willThrow(new GeneralException(ErrorStatus.GROUP_MEMBER_NOT_FOUND))
             .given(activityRecordService)
-            .getRecords(eq(1L), eq(1L), any(), any(), eq(20));
+            .getRecords(eq(1L), eq(1L), any(), eq(CursorRequest.of(null, 20)));
 
         mockMvc.perform(get("/api/v1/groups/{groupId}/records", 1L)
                 .header("Authorization", "Bearer access-token")
@@ -323,7 +327,7 @@ class ActivityRecordControllerDocsTest {
     @Test
     void getRecordDetail() throws Exception {
         given(tokenProvider.getMemberIdByAccessToken("access-token")).willReturn(1L);
-        given(activityRecordService.getRecordDetail(1L, 1L, 1L, null, 20))
+        given(activityRecordService.getRecordDetail(1L, 1L, 1L, CursorRequest.of(null, 20)))
             .willReturn(new RecordDetailPageResult(
                 2,
                 0,
@@ -453,7 +457,7 @@ class ActivityRecordControllerDocsTest {
     @Test
     void getRecordComments() throws Exception {
         given(tokenProvider.getMemberIdByAccessToken("access-token")).willReturn(1L);
-        given(activityRecordService.getRecordComments(1L, 1L, 1L, null, 20))
+        given(activityRecordService.getRecordComments(1L, 1L, 1L, CursorRequest.of(null, 20)))
             .willReturn(new CommentCursorResult(
                 List.of(
                     new CommentResult(
@@ -539,7 +543,7 @@ class ActivityRecordControllerDocsTest {
         given(tokenProvider.getMemberIdByAccessToken("access-token")).willReturn(1L);
         willThrow(new GeneralException(ErrorStatus.RECORD_NOT_FOUND))
             .given(activityRecordService)
-            .getRecordDetail(anyLong(), anyLong(), anyLong(), any(), anyInt());
+            .getRecordDetail(anyLong(), anyLong(), anyLong(), any());
 
         mockMvc.perform(get("/api/v1/groups/{groupId}/records/{recordId}", 1L, 1L)
                 .header("Authorization", "Bearer access-token"))
@@ -552,7 +556,7 @@ class ActivityRecordControllerDocsTest {
         given(tokenProvider.getMemberIdByAccessToken("access-token")).willReturn(1L);
         willThrow(new GeneralException(ErrorStatus.MEMBER_NOT_FOUND))
             .given(activityRecordService)
-            .getRecordDetail(anyLong(), anyLong(), anyLong(), any(), anyInt());
+            .getRecordDetail(anyLong(), anyLong(), anyLong(), any());
 
         mockMvc.perform(get("/api/v1/groups/{groupId}/records/{recordId}", 1L, 1L)
                 .header("Authorization", "Bearer access-token"))
@@ -565,7 +569,7 @@ class ActivityRecordControllerDocsTest {
         given(tokenProvider.getMemberIdByAccessToken("access-token")).willReturn(1L);
         willThrow(new GeneralException(ErrorStatus.GROUP_NOT_FOUND))
             .given(activityRecordService)
-            .getRecordDetail(anyLong(), anyLong(), anyLong(), any(), anyInt());
+            .getRecordDetail(anyLong(), anyLong(), anyLong(), any());
 
         mockMvc.perform(get("/api/v1/groups/{groupId}/records/{recordId}", 1L, 1L)
                 .header("Authorization", "Bearer access-token"))
@@ -578,7 +582,7 @@ class ActivityRecordControllerDocsTest {
         given(tokenProvider.getMemberIdByAccessToken("access-token")).willReturn(1L);
         willThrow(new GeneralException(ErrorStatus.GROUP_MEMBER_NOT_FOUND))
             .given(activityRecordService)
-            .getRecordDetail(anyLong(), anyLong(), anyLong(), any(), anyInt());
+            .getRecordDetail(anyLong(), anyLong(), anyLong(), any());
 
         mockMvc.perform(get("/api/v1/groups/{groupId}/records/{recordId}", 1L, 1L)
                 .header("Authorization", "Bearer access-token"))
@@ -650,7 +654,7 @@ class ActivityRecordControllerDocsTest {
         given(tokenProvider.getMemberIdByAccessToken("access-token")).willReturn(1L);
         willThrow(new GeneralException(ErrorStatus.RECORD_NOT_FOUND))
             .given(activityRecordService)
-            .getRecordComments(1L, 1L, 1L, null, 20);
+            .getRecordComments(1L, 1L, 1L, CursorRequest.of(null, 20));
 
         mockMvc.perform(get("/api/v1/groups/{groupId}/records/{recordId}/comments", 1L, 1L)
                 .header("Authorization", "Bearer access-token")
@@ -664,7 +668,7 @@ class ActivityRecordControllerDocsTest {
         given(tokenProvider.getMemberIdByAccessToken("access-token")).willReturn(1L);
         willThrow(new GeneralException(ErrorStatus.MEMBER_NOT_FOUND))
             .given(activityRecordService)
-            .getRecordComments(1L, 1L, 1L, null, 20);
+            .getRecordComments(1L, 1L, 1L, CursorRequest.of(null, 20));
 
         mockMvc.perform(get("/api/v1/groups/{groupId}/records/{recordId}/comments", 1L, 1L)
                 .header("Authorization", "Bearer access-token")
@@ -678,7 +682,7 @@ class ActivityRecordControllerDocsTest {
         given(tokenProvider.getMemberIdByAccessToken("access-token")).willReturn(1L);
         willThrow(new GeneralException(ErrorStatus.GROUP_NOT_FOUND))
             .given(activityRecordService)
-            .getRecordComments(1L, 1L, 1L, null, 20);
+            .getRecordComments(1L, 1L, 1L, CursorRequest.of(null, 20));
 
         mockMvc.perform(get("/api/v1/groups/{groupId}/records/{recordId}/comments", 1L, 1L)
                 .header("Authorization", "Bearer access-token")
@@ -692,7 +696,7 @@ class ActivityRecordControllerDocsTest {
         given(tokenProvider.getMemberIdByAccessToken("access-token")).willReturn(1L);
         willThrow(new GeneralException(ErrorStatus.GROUP_MEMBER_NOT_FOUND))
             .given(activityRecordService)
-            .getRecordComments(1L, 1L, 1L, null, 20);
+            .getRecordComments(1L, 1L, 1L, CursorRequest.of(null, 20));
 
         mockMvc.perform(get("/api/v1/groups/{groupId}/records/{recordId}/comments", 1L, 1L)
                 .header("Authorization", "Bearer access-token")

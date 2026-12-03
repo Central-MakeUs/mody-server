@@ -1,5 +1,18 @@
 package cmc.mody.record.application;
 
+import cmc.mody.notification.application.dto.BuddyRecordCreatedNotificationCommand;
+import cmc.mody.notification.application.dto.CommentCreatedNotificationCommand;
+import cmc.mody.record.application.dto.ActivityCalendarResult;
+import cmc.mody.record.application.dto.ActivityDayResult;
+import cmc.mody.record.application.dto.CommentCreateCommand;
+import cmc.mody.record.application.dto.CommentCreateResult;
+import cmc.mody.record.application.dto.CommentCursorResult;
+import cmc.mody.record.application.dto.ImageCropRegionCommand;
+import cmc.mody.record.application.dto.RecordCursorResult;
+import cmc.mody.record.application.dto.RecordDetailPageResult;
+import cmc.mody.record.application.dto.RecordDetailResult;
+import cmc.mody.record.application.dto.RecordSummaryResult;
+import cmc.mody.record.application.dto.CursorRequest;
 import cmc.mody.common.image.ImageVariantLookup;
 import cmc.mody.common.image.ImageVariantProperties;
 import cmc.mody.common.image.PhotoUrlResolver;
@@ -25,8 +38,8 @@ import cmc.mody.member.domain.Member;
 import cmc.mody.member.infrastructure.repository.MemberRepository;
 import cmc.mody.notification.application.NotificationRequestService;
 import cmc.mody.notification.domain.NotificationType;
-import cmc.mody.record.application.ActivityRecordService.RecordCreateCommand;
-import cmc.mody.record.application.ActivityRecordService.RecordCreateResult;
+import cmc.mody.record.application.dto.RecordCreateCommand;
+import cmc.mody.record.application.dto.RecordCreateResult;
 import cmc.mody.record.domain.ActivityRecord;
 import cmc.mody.record.domain.ActivityRecordGroup;
 import cmc.mody.record.domain.RecordComment;
@@ -120,7 +133,7 @@ class ActivityRecordServiceTest {
             exerciseRecord(102L, LocalDateTime.of(2026, 7, 15, 21, 0))
         ));
 
-        ActivityRecordService.ActivityCalendarResult result = service.getActivityCalendar(
+        ActivityCalendarResult result = service.getActivityCalendar(
             1L,
             10L,
             LocalDate.of(2026, 7, 13)
@@ -130,7 +143,7 @@ class ActivityRecordServiceTest {
         assertThat(result.weekEndDate()).isEqualTo(LocalDate.of(2026, 7, 18));
         assertThat(result.days()).hasSize(7);
         assertThat(result.days())
-            .extracting(ActivityRecordService.ActivityDayResult::date)
+            .extracting(ActivityDayResult::date)
             .containsExactly(
                 LocalDate.of(2026, 7, 12),
                 LocalDate.of(2026, 7, 13),
@@ -141,7 +154,7 @@ class ActivityRecordServiceTest {
                 LocalDate.of(2026, 7, 18)
             );
         assertThat(result.days())
-            .extracting(ActivityRecordService.ActivityDayResult::hasRecord)
+            .extracting(ActivityDayResult::hasRecord)
             .containsExactly(false, true, false, true, false, false, false);
     }
 
@@ -189,18 +202,17 @@ class ActivityRecordServiceTest {
             exerciseRecord(90L, LocalDateTime.of(2026, 6, 30, 20, 0))
         ));
 
-        ActivityRecordService.RecordCursorResult result = service.getRecords(
+        RecordCursorResult result = service.getRecords(
             1L,
             10L,
             LocalDate.of(2026, 7, 1),
-            null,
-            2
+            CursorRequest.of(null, 2)
         );
 
         assertThat(result.records()).hasSize(2);
         assertThat(result.nextCursor()).isEqualTo(102L);
         assertThat(result.hasNext()).isTrue();
-        ActivityRecordService.RecordSummaryResult firstRecord = result.records().get(0);
+        RecordSummaryResult firstRecord = result.records().get(0);
         assertThat(firstRecord.recordId()).isEqualTo(103L);
         assertThat(firstRecord.nickname()).isEqualTo("민석");
         assertThat(firstRecord.profileImageUrl()).isEqualTo("https://storage.example.com/profiles/member-1.jpg");
@@ -264,7 +276,7 @@ class ActivityRecordServiceTest {
         given(recordViewHistoryRepository.save(any(RecordViewHistory.class)))
             .willAnswer(invocation -> invocation.getArgument(0));
 
-        ActivityRecordService.RecordDetailPageResult result = service.getRecordDetail(1L, 10L, 100L, null, 20);
+        RecordDetailPageResult result = service.getRecordDetail(1L, 10L, 100L, CursorRequest.of(null, 20));
 
         assertThat(result.totalCount()).isEqualTo(3);
         assertThat(result.currentIndex()).isEqualTo(1);
@@ -275,7 +287,7 @@ class ActivityRecordServiceTest {
             .isEqualTo("https://storage.example.com/profiles/member-1.jpg");
         assertThat(result.records().get(1).imageUrl()).isEqualTo("https://storage.example.com/records/1/2026/07/meal.jpg");
         assertThat(result.records().get(2).recordType()).isEqualTo(RecordType.EXERCISE);
-        assertThat(result.records()).allMatch(ActivityRecordService.RecordDetailResult::isMine);
+        assertThat(result.records()).allMatch(RecordDetailResult::isMine);
         then(recordViewHistoryRepository).should().save(recordViewHistoryCaptor.capture());
         assertThat(recordViewHistoryCaptor.getValue().getViewerMemberId()).isEqualTo(1L);
         assertThat(recordViewHistoryCaptor.getValue().getGroupId()).isEqualTo(10L);
@@ -317,7 +329,7 @@ class ActivityRecordServiceTest {
             new RecordComment(202L, 100L, 10L, 2L, "또 올려줘")
         ));
 
-        ActivityRecordService.CommentCursorResult result = service.getRecordComments(1L, 10L, 100L, null, 2);
+        CommentCursorResult result = service.getRecordComments(1L, 10L, 100L, CursorRequest.of(null, 2));
 
         assertThat(result.comments()).hasSize(2);
         assertThat(result.nextCursor()).isEqualTo(201L);
@@ -351,7 +363,7 @@ class ActivityRecordServiceTest {
             GroupMemberStatus.JOINED
         )).willReturn(List.of());
 
-        assertThatThrownBy(() -> service.getRecordDetail(1L, 10L, 100L, null, 20))
+        assertThatThrownBy(() -> service.getRecordDetail(1L, 10L, 100L, CursorRequest.of(null, 20)))
             .isInstanceOfSatisfying(GeneralException.class, exception ->
                 assertThat(exception.getStatus()).isEqualTo(ErrorStatus.RECORD_NOT_FOUND));
     }
@@ -381,7 +393,7 @@ class ActivityRecordServiceTest {
             "샐러드",
             null,
             null,
-            new ActivityRecordService.ImageCropRegionCommand(
+            new ImageCropRegionCommand(
                 new BigDecimal("0.22985781990521326"),
                 new BigDecimal("0.3815165876777251"),
                 new BigDecimal("0.5402843601895736"),
@@ -401,10 +413,10 @@ class ActivityRecordServiceTest {
         assertThat(savedRecord.getExerciseDurationMinutes()).isNull();
         assertThat(savedRecord.getExerciseName()).isNull();
         assertThat(savedRecord.getImageKey()).isEqualTo("records/1/2026/07/4111584723968.jpg");
-        assertThat(savedRecord.getCropX()).isEqualByComparingTo("0.22985781990521326");
-        assertThat(savedRecord.getCropY()).isEqualByComparingTo("0.3815165876777251");
-        assertThat(savedRecord.getCropWidth()).isEqualByComparingTo("0.5402843601895736");
-        assertThat(savedRecord.getCropHeight()).isEqualByComparingTo("0.23696682464454974");
+        assertThat(savedRecord.getImageCrop().getX()).isEqualByComparingTo("0.22985781990521326");
+        assertThat(savedRecord.getImageCrop().getY()).isEqualByComparingTo("0.3815165876777251");
+        assertThat(savedRecord.getImageCrop().getWidth()).isEqualByComparingTo("0.5402843601895736");
+        assertThat(savedRecord.getImageCrop().getHeight()).isEqualByComparingTo("0.23696682464454974");
         assertThat(savedRecord.getUploadedAt()).isNotNull();
         then(activityRecordGroupRepository).should(org.mockito.Mockito.times(2))
             .save(activityRecordGroupCaptor.capture());
@@ -412,9 +424,11 @@ class ActivityRecordServiceTest {
             .extracting(ActivityRecordGroup::getGroupId)
             .containsExactly(10L, 11L);
         then(notificationRequestService).should()
-            .requestBuddyRecordCreated(NotificationType.BUDDY_MEAL_RECORDED, 10L, 100L, 1L, "민석");
+            .requestBuddyRecordCreated(
+                new BuddyRecordCreatedNotificationCommand(NotificationType.BUDDY_MEAL_RECORDED, 10L, 100L, 1L, "민석"));
         then(notificationRequestService).should()
-            .requestBuddyRecordCreated(NotificationType.BUDDY_MEAL_RECORDED, 11L, 100L, 1L, "민석");
+            .requestBuddyRecordCreated(
+                new BuddyRecordCreatedNotificationCommand(NotificationType.BUDDY_MEAL_RECORDED, 11L, 100L, 1L, "민석"));
     }
 
     @Test
@@ -507,11 +521,11 @@ class ActivityRecordServiceTest {
         ActivityRecordService service = service();
         givenCommentableRecord();
 
-        ActivityRecordService.CommentCreateResult result = service.createComment(
+        CommentCreateResult result = service.createComment(
             1L,
             10L,
             100L,
-            new ActivityRecordService.CommentCreateCommand("  좋다  ")
+            new CommentCreateCommand("  좋다  ")
         );
 
         assertThat(result.commentId()).isEqualTo(200L);
@@ -522,7 +536,8 @@ class ActivityRecordServiceTest {
         assertThat(savedComment.getMemberId()).isEqualTo(1L);
         assertThat(savedComment.getContent()).isEqualTo("좋다");
         assertThat(savedComment.getEmojiId()).isNull();
-        then(notificationRequestService).should().requestCommentCreated(100L, 200L, 1L, "민석");
+        then(notificationRequestService).should().requestCommentCreated(
+            new CommentCreatedNotificationCommand(100L, 10L, 200L, 1L, "민석"));
     }
 
     @Test
@@ -535,7 +550,7 @@ class ActivityRecordServiceTest {
             1L,
             10L,
             100L,
-            new ActivityRecordService.CommentCreateCommand(" 오늘도 :mody-fire: 화이팅 :mody-clap: ")
+            new CommentCreateCommand(" 오늘도 :mody-fire: 화이팅 :mody-clap: ")
         );
 
         then(recordCommentRepository).should().save(recordCommentCaptor.capture());
@@ -550,7 +565,7 @@ class ActivityRecordServiceTest {
         ActivityRecordService service = service();
         givenCommentableRecord();
 
-        service.createComment(1L, 10L, 100L, new ActivityRecordService.CommentCreateCommand(" :mody-heart: "));
+        service.createComment(1L, 10L, 100L, new CommentCreateCommand(" :mody-heart: "));
 
         then(recordCommentRepository).should().save(recordCommentCaptor.capture());
         RecordComment savedComment = recordCommentCaptor.getValue();
@@ -659,7 +674,7 @@ class ActivityRecordServiceTest {
             1L,
             10L,
             100L,
-            new ActivityRecordService.CommentCreateCommand("좋다")
+            new CommentCreateCommand("좋다")
         ))
             .isInstanceOfSatisfying(GeneralException.class, exception ->
                 assertThat(exception.getStatus()).isEqualTo(ErrorStatus.RECORD_NOT_FOUND));
@@ -709,7 +724,8 @@ class ActivityRecordServiceTest {
                 new ImageVariantLookup(imageVariantRepository, new ImageUrlResolver(new UploadProperties())),
                 new ImageVariantProperties()
             ),
-            eventPublisher
+            eventPublisher,
+            new RecordRemover(recordCommentRepository, activityRecordGroupRepository)
         );
     }
 

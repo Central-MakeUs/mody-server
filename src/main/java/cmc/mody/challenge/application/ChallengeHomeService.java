@@ -1,5 +1,10 @@
 package cmc.mody.challenge.application;
 
+import cmc.mody.challenge.application.dto.ChallengeSummaryResult;
+import cmc.mody.challenge.application.dto.NudgeButtonStatus;
+import cmc.mody.challenge.application.dto.NudgeResult;
+import cmc.mody.challenge.application.dto.NudgeTargetListResult;
+import cmc.mody.challenge.application.dto.NudgeTargetResult;
 import cmc.mody.challenge.domain.GroupChallengeStatus;
 import cmc.mody.challenge.infrastructure.repository.GroupChallengeRepository;
 import cmc.mody.common.api.exception.GeneralException;
@@ -14,6 +19,7 @@ import cmc.mody.member.domain.Member;
 import cmc.mody.member.infrastructure.repository.MemberRepository;
 import cmc.mody.notification.application.BuddyNudgeDedupeKey;
 import cmc.mody.notification.application.NotificationRequestService;
+import cmc.mody.notification.application.dto.BuddyNudgeNotificationCommand;
 import cmc.mody.notification.domain.NotificationType;
 import cmc.mody.notification.infrastructure.repository.NotificationRepository;
 import cmc.mody.record.domain.ActivityRecord;
@@ -26,6 +32,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -60,13 +67,7 @@ public class ChallengeHomeService {
         int allMemberRecordedDays = allMemberRecordedDays(monthlyRecords, joinedMembers);
         boolean hasStartedStreak = hasStartedStreak(groupId, today);
         int monthlyExerciseMinutes = monthlyExerciseMinutes(monthlyRecords);
-        int monthlyCompletedChallengeCount = Math.toIntExact(groupChallengeRepository
-            .countByGroupIdAndGroupChallengeStatusAndCompletedAtGreaterThanEqualAndCompletedAtLessThanAndDeletedAtIsNull(
-                groupId,
-                GroupChallengeStatus.COMPLETED,
-                monthStart.atStartOfDay(),
-                monthEnd.atStartOfDay()
-            ));
+        int monthlyCompletedChallengeCount = countCompletedChallengesBetween(groupId, monthStart, monthEnd);
         return new ChallengeSummaryResult(
             daysTogether,
             allMemberRecordedDays,
@@ -80,37 +81,15 @@ public class ChallengeHomeService {
     public NudgeTargetListResult getNudgeTargets(Long memberId, Long groupId) {
         validateGroupMembership(memberId, groupId);
         LocalDate today = LocalDate.now();
-        LocalDateTime startAt = today.atStartOfDay();
-        LocalDateTime endAt = today.plusDays(1).atStartOfDay();
         List<GroupMember> targetMembers = getJoinedGroupMembers(groupId)
             .stream()
             .filter(groupMember -> !groupMember.getMemberId().equals(memberId))
             .toList();
-        Set<Long> recordedMemberIds = activityRecordRepository.findActiveGroupRecordsBetween(
-                groupId,
-                startAt,
-                endAt,
-                GroupMemberStatus.JOINED
-            )
-            .stream()
-            .map(ActivityRecord::getMemberId)
-            .collect(Collectors.toSet());
-        Set<Long> nudgedMemberIds = findNudgedMemberIds(memberId, groupId, targetMembers, today, startAt, endAt);
-        List<NudgeTargetResult> members = targetMembers
-            .stream()
-            .map(groupMember -> new NudgeTargetResult(
-                groupMember.getMemberId(),
-                groupMember.getDisplayNickname(),
-                imageUrlResolver.resolve(groupMember.getDisplayProfileImageKey()),
-                recordedMemberIds.contains(groupMember.getMemberId()),
-                nudgedMemberIds.contains(groupMember.getMemberId()),
-                resolveNudgeButtonStatus(
-                    recordedMemberIds.contains(groupMember.getMemberId()),
-                    nudgedMemberIds.contains(groupMember.getMemberId())
-                )
-            ))
-            .toList();
-        return new NudgeTargetListResult(members);
+        Set<Long> recordedMemberIds = findRecordedMemberIdsOn(groupId, today);
+        Set<Long> nudgedMemberIds = findNudgedMemberIds(memberId, groupId, targetMembers, today);
+        return new NudgeTargetListResult(targetMembers.stream()
+            .map(groupMember -> toNudgeTarget(groupMember, recordedMemberIds, nudgedMemberIds))
+            .toList());
     }
 
     @Transactional
@@ -121,28 +100,68 @@ public class ChallengeHomeService {
         GroupMember sender = validateGroupMembership(senderMemberId, groupId);
         validateMember(receiverMemberId);
         validateGroupMembership(receiverMemberId, groupId);
-        if (hasNudgedToday(senderMemberId, groupId, receiverMemberId, LocalDate.now())) {
+        LocalDate today = LocalDate.now();
+        if (hasNudgedOn(senderMemberId, groupId, receiverMemberId, today)) {
             throw new GeneralException(ErrorStatus.CHALLENGE_NUDGE_ALREADY_SENT);
         }
 
-        notificationRequestService.requestBuddyNudge(
+        notificationRequestService.requestBuddyNudge(new BuddyNudgeNotificationCommand(
             groupId,
             sender.getMemberId(),
             sender.getDisplayNickname(),
             receiverMemberId,
-            LocalDate.now().toString()
-        );
+            today.toString()
+        ));
         return new NudgeResult(true, NudgeButtonStatus.NUDGED);
     }
 
-    private boolean hasNudgedToday(Long senderMemberId, Long groupId, Long receiverMemberId, LocalDate today) {
-        String date = today.toString();
+    private boolean hasNudgedOn(Long senderMemberId, Long groupId, Long receiverMemberId, LocalDate date) {
+        String dateKey = date.toString();
         return notificationRepository.existsByDedupeKeyAndDeletedAtIsNull(
-            BuddyNudgeDedupeKey.create(groupId, senderMemberId, receiverMemberId, date)
+            BuddyNudgeDedupeKey.create(groupId, senderMemberId, receiverMemberId, dateKey)
         ) || notificationRepository.existsByDedupeKeyAndReferenceIdAndDeletedAtIsNull(
-            BuddyNudgeDedupeKey.legacy(senderMemberId, receiverMemberId, date),
+            BuddyNudgeDedupeKey.legacy(senderMemberId, receiverMemberId, dateKey),
             groupId
         );
+    }
+
+    private Set<Long> findRecordedMemberIdsOn(Long groupId, LocalDate date) {
+        return activityRecordRepository.findActiveGroupRecordsBetween(
+                groupId,
+                date.atStartOfDay(),
+                date.plusDays(1).atStartOfDay(),
+                GroupMemberStatus.JOINED
+            )
+            .stream()
+            .map(ActivityRecord::getMemberId)
+            .collect(Collectors.toSet());
+    }
+
+    private NudgeTargetResult toNudgeTarget(
+        GroupMember groupMember,
+        Set<Long> recordedMemberIds,
+        Set<Long> nudgedMemberIds
+    ) {
+        boolean recordedToday = recordedMemberIds.contains(groupMember.getMemberId());
+        boolean nudgedToday = nudgedMemberIds.contains(groupMember.getMemberId());
+        return new NudgeTargetResult(
+            groupMember.getMemberId(),
+            groupMember.getDisplayNickname(),
+            imageUrlResolver.resolve(groupMember.getDisplayProfileImageKey()),
+            recordedToday,
+            nudgedToday,
+            resolveNudgeButtonStatus(recordedToday, nudgedToday)
+        );
+    }
+
+    private int countCompletedChallengesBetween(Long groupId, LocalDate startDate, LocalDate endDate) {
+        return Math.toIntExact(groupChallengeRepository
+            .countCompletedBetween(
+                groupId,
+                GroupChallengeStatus.COMPLETED,
+                startDate.atStartOfDay(),
+                endDate.atStartOfDay()
+            ));
     }
 
     private NudgeButtonStatus resolveNudgeButtonStatus(boolean recordedToday, boolean nudgedToday) {
@@ -159,22 +178,22 @@ public class ChallengeHomeService {
         Long senderMemberId,
         Long groupId,
         List<GroupMember> targetMembers,
-        LocalDate today,
-        LocalDateTime startAt,
-        LocalDateTime endAt
+        LocalDate today
     ) {
         if (targetMembers.isEmpty()) {
             return Set.of();
         }
         String date = today.toString();
+        LocalDateTime startAt = today.atStartOfDay();
+        LocalDateTime endAt = today.plusDays(1).atStartOfDay();
         Set<String> nudgeDedupeKeys = targetMembers.stream()
-            .flatMap(targetMember -> java.util.stream.Stream.of(
+            .flatMap(targetMember -> Stream.of(
                 BuddyNudgeDedupeKey.create(groupId, senderMemberId, targetMember.getMemberId(), date),
                 BuddyNudgeDedupeKey.legacy(senderMemberId, targetMember.getMemberId(), date)
             ))
             .collect(Collectors.toSet());
         return notificationRepository
-            .findByNotificationTypeAndReferenceIdAndReceiverMemberIdInAndCreatedAtGreaterThanEqualAndCreatedAtLessThanAndDeletedAtIsNull(
+            .findSentToReceiversBetween(
                 NotificationType.BUDDY_NUDGE,
                 groupId,
                 targetMembers.stream().map(GroupMember::getMemberId).toList(),
@@ -274,46 +293,9 @@ public class ChallengeHomeService {
         Set<Long> recordedMemberIds
     ) {
         Set<Long> activeMemberIds = groupMemberHistory.stream()
-            .filter(groupMember -> isActiveOn(groupMember, recordDate))
+            .filter(groupMember -> groupMember.wasJoinedOn(recordDate))
             .map(GroupMember::getMemberId)
             .collect(Collectors.toSet());
         return !activeMemberIds.isEmpty() && recordedMemberIds.containsAll(activeMemberIds);
-    }
-
-    private boolean isActiveOn(GroupMember groupMember, LocalDate date) {
-        LocalDate joinedDate = groupMember.getJoinedAt().toLocalDate();
-        LocalDate leftDate = groupMember.getLeftAt() == null ? null : groupMember.getLeftAt().toLocalDate();
-        return !joinedDate.isAfter(date) && (leftDate == null || leftDate.isAfter(date));
-    }
-
-    public record ChallengeSummaryResult(
-        int daysTogether,
-        int allMemberRecordedDays,
-        boolean hasStartedStreak,
-        int monthlyExerciseMinutes,
-        int monthlyCompletedChallengeCount
-    ) {
-    }
-
-    public record NudgeTargetListResult(List<NudgeTargetResult> members) {
-    }
-
-    public record NudgeTargetResult(
-        Long memberId,
-        String nickname,
-        String profileImageUrl,
-        boolean recordedToday,
-        boolean nudgedToday,
-        NudgeButtonStatus buttonStatus
-    ) {
-    }
-
-    public record NudgeResult(boolean nudgedToday, NudgeButtonStatus buttonStatus) {
-    }
-
-    public enum NudgeButtonStatus {
-        AVAILABLE,
-        NUDGED,
-        RECORDED
     }
 }

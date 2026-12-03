@@ -64,10 +64,16 @@ public class AppleIdentityTokenVerifier {
         this.clock = clock;
     }
 
+    /** 형식, 헤더(kid·RS256), Apple 공개키 서명, issuer·audience·만료를 확인한 뒤 payload를 돌려준다. */
     public AppleIdTokenPayload verify(String idToken) {
         validateToken(idToken);
         AppleIdTokenHeader header = parseHeader(idToken);
         RSAPublicKey publicKey = resolvePublicKey(header);
+        return toVerifiedPayload(idToken, publicKey);
+    }
+
+    /** claim 타입이 맞지 않는 경우(RequiredTypeException)도 같은 코드로 거절하도록 payload 변환까지 한 블록에서 처리한다. */
+    private AppleIdTokenPayload toVerifiedPayload(String idToken, RSAPublicKey publicKey) {
         try {
             Claims claims = Jwts.parserBuilder()
                 .requireIssuer(properties.getIssuer())
@@ -76,20 +82,23 @@ public class AppleIdentityTokenVerifier {
                 .build()
                 .parseClaimsJws(idToken)
                 .getBody();
-
-            return new AppleIdTokenPayload(
-                claims.getSubject(),
-                claims.get("email", String.class),
-                stringClaim(claims, "email_verified"),
-                claims.getIssuer(),
-                claims.getAudience(),
-                toEpochSecond(claims.getIssuedAt()),
-                toEpochSecond(claims.getExpiration())
-            );
+            return toPayload(claims);
         } catch (JwtException | IllegalArgumentException e) {
             log.warn("Apple identity token validation failed. reason={}", e.getClass().getSimpleName());
             throw new GeneralException(ErrorStatus.INVALID_OAUTH_TOKEN);
         }
+    }
+
+    private AppleIdTokenPayload toPayload(Claims claims) {
+        return new AppleIdTokenPayload(
+            claims.getSubject(),
+            claims.get("email", String.class),
+            stringClaim(claims, "email_verified"),
+            claims.getIssuer(),
+            claims.getAudience(),
+            toEpochSecond(claims.getIssuedAt()),
+            toEpochSecond(claims.getExpiration())
+        );
     }
 
     private void validateToken(String idToken) {

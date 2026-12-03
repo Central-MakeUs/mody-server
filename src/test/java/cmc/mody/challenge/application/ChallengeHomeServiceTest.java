@@ -6,9 +6,10 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
 
-import cmc.mody.challenge.application.ChallengeHomeService.ChallengeSummaryResult;
-import cmc.mody.challenge.application.ChallengeHomeService.NudgeButtonStatus;
-import cmc.mody.challenge.application.ChallengeHomeService.NudgeTargetListResult;
+import cmc.mody.notification.application.dto.BuddyNudgeNotificationCommand;
+import cmc.mody.challenge.application.dto.ChallengeSummaryResult;
+import cmc.mody.challenge.application.dto.NudgeButtonStatus;
+import cmc.mody.challenge.application.dto.NudgeTargetListResult;
 import cmc.mody.challenge.domain.GroupChallengeStatus;
 import cmc.mody.challenge.infrastructure.repository.GroupChallengeRepository;
 import cmc.mody.common.api.exception.GeneralException;
@@ -22,8 +23,8 @@ import cmc.mody.grouping.infrastructure.repository.GroupMemberRepository;
 import cmc.mody.grouping.infrastructure.repository.ModyGroupRepository;
 import cmc.mody.member.domain.Member;
 import cmc.mody.member.infrastructure.repository.MemberRepository;
-import cmc.mody.notification.application.NotificationRequestService;
 import cmc.mody.notification.application.BuddyNudgeDedupeKey;
+import cmc.mody.notification.application.NotificationRequestService;
 import cmc.mody.notification.domain.Notification;
 import cmc.mody.notification.domain.NotificationType;
 import cmc.mody.notification.infrastructure.repository.NotificationRepository;
@@ -87,7 +88,7 @@ class ChallengeHomeServiceTest {
             .willReturn(records);
         given(activityRecordRepository.findGroupRecordsBetween(any(), any(), any())).willReturn(records);
         given(groupChallengeRepository
-            .countByGroupIdAndGroupChallengeStatusAndCompletedAtGreaterThanEqualAndCompletedAtLessThanAndDeletedAtIsNull(
+            .countCompletedBetween(
                 10L,
                 GroupChallengeStatus.COMPLETED,
                 monthStart.atStartOfDay(),
@@ -119,7 +120,7 @@ class ChallengeHomeServiceTest {
         given(activityRecordRepository.findGroupRecordsBetween(any(), any(), any()))
             .willReturn(List.of(mealRecord(1L, today.atTime(9, 0))));
         given(groupChallengeRepository
-            .countByGroupIdAndGroupChallengeStatusAndCompletedAtGreaterThanEqualAndCompletedAtLessThanAndDeletedAtIsNull(
+            .countCompletedBetween(
                 any(),
                 any(),
                 any(),
@@ -152,7 +153,7 @@ class ChallengeHomeServiceTest {
             .willReturn(List.of());
         given(activityRecordRepository.findGroupRecordsBetween(any(), any(), any())).willReturn(startedStreakRecords);
         given(groupChallengeRepository
-            .countByGroupIdAndGroupChallengeStatusAndCompletedAtGreaterThanEqualAndCompletedAtLessThanAndDeletedAtIsNull(
+            .countCompletedBetween(
                 any(),
                 any(),
                 any(),
@@ -211,7 +212,7 @@ class ChallengeHomeServiceTest {
         givenJoinedMembers(List.of(currentMember, buddy));
         given(activityRecordRepository.findActiveGroupRecordsBetween(any(), any(), any(), any())).willReturn(List.of());
         given(notificationRepository
-            .findByNotificationTypeAndReferenceIdAndReceiverMemberIdInAndCreatedAtGreaterThanEqualAndCreatedAtLessThanAndDeletedAtIsNull(
+            .findSentToReceiversBetween(
                 any(), any(), any(), any(), any()
             ))
             .willReturn(List.of(buddyNudge(2L, BuddyNudgeDedupeKey.create(10L, 1L, 2L, LocalDate.now().toString()))));
@@ -234,7 +235,7 @@ class ChallengeHomeServiceTest {
         given(activityRecordRepository.findActiveGroupRecordsBetween(any(), any(), any(), any()))
             .willReturn(List.of(mealRecord(2L, LocalDate.now().atTime(9, 0))));
         given(notificationRepository
-            .findByNotificationTypeAndReferenceIdAndReceiverMemberIdInAndCreatedAtGreaterThanEqualAndCreatedAtLessThanAndDeletedAtIsNull(
+            .findSentToReceiversBetween(
                 any(), any(), any(), any(), any()
             ))
             .willReturn(List.of(buddyNudge(2L, BuddyNudgeDedupeKey.create(10L, 1L, 2L, LocalDate.now().toString()))));
@@ -263,7 +264,8 @@ class ChallengeHomeServiceTest {
         service.nudgeMember(1L, 10L, 2L);
 
         then(notificationRequestService).should()
-            .requestBuddyNudge(10L, 1L, "민석", 2L, LocalDate.now().toString());
+            .requestBuddyNudge(
+                new BuddyNudgeNotificationCommand(10L, 1L, "민석", 2L, LocalDate.now().toString()));
     }
 
     @Test
