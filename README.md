@@ -15,6 +15,8 @@
 ![Docker](https://img.shields.io/badge/Docker-2496ED?style=flat-square&logo=docker&logoColor=white)
 ![Grafana](https://img.shields.io/badge/Grafana-F46800?style=flat-square&logo=grafana&logoColor=white)
 
+[![방문자 수](https://hits.sh/github.com/Central-MakeUs/mody-server.svg?label=방문자&color=FF6B6B&labelColor=555555&style=flat-square)](https://hits.sh/github.com/Central-MakeUs/mody-server/)
+
 </div>
 
 모디는 친구들과 함께 식사, 운동, 체중 기록을 공유하며 다이어트 습관을 이어갈 수 있도록 돕는 서비스입니다.
