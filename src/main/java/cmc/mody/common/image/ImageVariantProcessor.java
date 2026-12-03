@@ -3,6 +3,7 @@ package cmc.mody.common.image;
 import cmc.mody.common.image.ImageVariantGenerator.GeneratedVariants;
 import cmc.mody.common.image.ImageVariantGenerator.UnsupportedImageFormatException;
 import cmc.mody.common.upload.ImageObjectStorage;
+import java.io.IOException;
 import java.time.LocalDateTime;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -33,28 +34,32 @@ public class ImageVariantProcessor {
         String imageKey = variant.getImageKey();
         long started = System.currentTimeMillis();
         try {
-            byte[] original = imageObjectStorage.read(imageKey);
-            GeneratedVariants generated = imageVariantGenerator.generate(original);
-            String thumbnailKey = variantKey(imageKey, properties.getThumbnailMaxSize());
-            String displayKey = variantKey(imageKey, properties.getDisplayMaxSize());
-            imageObjectStorage.write(thumbnailKey, generated.thumbnail(), JPEG);
-            imageObjectStorage.write(displayKey, generated.display(), JPEG);
-            complete(variantId, v -> v.markReady(
-                thumbnailKey,
-                displayKey,
-                original.length,
-                generated.thumbnail().length,
-                generated.display().length,
-                LocalDateTime.now()
-            ));
+            StoredVariants stored = generateAndStore(imageKey);
+            complete(variantId, v -> v.markReady(stored, LocalDateTime.now()));
             log.info("image variant ready imageKey={} originalBytes={} thumbnailBytes={} displayBytes={} elapsedMs={}",
-                imageKey, original.length, generated.thumbnail().length, generated.display().length,
+                imageKey, stored.originalBytes(), stored.thumbnailBytes(), stored.displayBytes(),
                 System.currentTimeMillis() - started);
         } catch (UnsupportedImageFormatException e) {
             fail(variantId, imageKey, e, false);
         } catch (Exception | OutOfMemoryError e) {
             fail(variantId, imageKey, e, true);
         }
+    }
+
+    private StoredVariants generateAndStore(String imageKey) throws IOException {
+        byte[] original = imageObjectStorage.read(imageKey);
+        GeneratedVariants generated = imageVariantGenerator.generate(original);
+        String thumbnailKey = variantKey(imageKey, properties.getThumbnailMaxSize());
+        String displayKey = variantKey(imageKey, properties.getDisplayMaxSize());
+        imageObjectStorage.write(thumbnailKey, generated.thumbnail(), JPEG);
+        imageObjectStorage.write(displayKey, generated.display(), JPEG);
+        return new StoredVariants(
+            thumbnailKey,
+            displayKey,
+            original.length,
+            generated.thumbnail().length,
+            generated.display().length
+        );
     }
 
     /** 원본 키에서 결정적으로 만든다. 같은 원본을 다시 처리하면 같은 위치를 덮어쓴다. */

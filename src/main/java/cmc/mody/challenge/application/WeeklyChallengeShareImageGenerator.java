@@ -283,7 +283,8 @@ public class WeeklyChallengeShareImageGenerator {
     }
 
     private static Font loadFont(String fileName, int fallbackStyle) {
-        try (InputStream inputStream = WeeklyChallengeShareImageGenerator.class.getResourceAsStream(FONT_PATH + fileName)) {
+        String resourcePath = FONT_PATH + fileName;
+        try (InputStream inputStream = WeeklyChallengeShareImageGenerator.class.getResourceAsStream(resourcePath)) {
             if (inputStream == null) {
                 return new Font(Font.SANS_SERIF, fallbackStyle, 1);
             }

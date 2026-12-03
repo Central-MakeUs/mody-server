@@ -156,7 +156,7 @@ public class ChallengeHomeService {
 
     private int countCompletedChallengesBetween(Long groupId, LocalDate startDate, LocalDate endDate) {
         return Math.toIntExact(groupChallengeRepository
-            .countByGroupIdAndGroupChallengeStatusAndCompletedAtGreaterThanEqualAndCompletedAtLessThanAndDeletedAtIsNull(
+            .countCompletedBetween(
                 groupId,
                 GroupChallengeStatus.COMPLETED,
                 startDate.atStartOfDay(),
@@ -193,7 +193,7 @@ public class ChallengeHomeService {
             ))
             .collect(Collectors.toSet());
         return notificationRepository
-            .findByNotificationTypeAndReferenceIdAndReceiverMemberIdInAndCreatedAtGreaterThanEqualAndCreatedAtLessThanAndDeletedAtIsNull(
+            .findSentToReceiversBetween(
                 NotificationType.BUDDY_NUDGE,
                 groupId,
                 targetMembers.stream().map(GroupMember::getMemberId).toList(),

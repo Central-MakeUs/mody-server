@@ -130,7 +130,7 @@ class StepChallengeServiceTest {
             GroupChallengeStatus.IN_PROGRESS
         )).willReturn(Optional.empty());
         given(groupChallengeRepository
-            .findFirstByGroupIdAndChallengeIdInAndGroupChallengeStatusAndDeletedAtIsNullOrderByCompletedAtDescIdDesc(
+            .findLatestByStatus(
                 10L,
                 List.of(1L),
                 GroupChallengeStatus.COMPLETED
@@ -438,7 +438,7 @@ class StepChallengeServiceTest {
             GroupChallengeStatus.IN_PROGRESS
         )).willReturn(Optional.empty());
         given(groupChallengeRepository
-            .findFirstByGroupIdAndChallengeIdInAndGroupChallengeStatusAndDeletedAtIsNullOrderByCompletedAtDescIdDesc(
+            .findLatestByStatus(
                 10L,
                 List.of(1L),
                 GroupChallengeStatus.COMPLETED

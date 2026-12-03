@@ -88,12 +88,11 @@ public class NotificationPreferenceService {
         return new ExerciseReminderUpdateResult(toSortedResults(savedSchedules));
     }
 
+    /** 운동 알림 시각은 요일별 일정(saveInitialExerciseSchedules)으로 따로 저장하므로 여기서는 켜 두기만 한다. */
     public NotificationSetting saveInitialNotificationSetting(
         Long memberId,
         boolean mealReminderEnabled,
-        List<MealReminderCommand> mealSchedules,
-        boolean exerciseReminderEnabled,
-        LocalTime exerciseReminderTime
+        List<MealReminderCommand> mealSchedules
     ) {
         NotificationSetting notificationSetting = getOrCreateNotificationSetting(memberId);
         notificationSetting.updateMealReminder(
@@ -102,7 +101,7 @@ public class NotificationPreferenceService {
             findMealTime(mealSchedules, MealType.LUNCH),
             findMealTime(mealSchedules, MealType.DINNER)
         );
-        notificationSetting.updateExerciseReminder(exerciseReminderEnabled, exerciseReminderTime);
+        notificationSetting.updateExerciseReminder(true, null);
         return notificationSettingRepository.save(notificationSetting);
     }
 

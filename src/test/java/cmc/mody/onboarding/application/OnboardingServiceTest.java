@@ -67,7 +67,7 @@ class OnboardingServiceTest {
             .willReturn(Optional.empty());
         given(weightRecordRepository.save(any(WeightRecord.class)))
             .willAnswer(invocation -> invocation.getArgument(0));
-        given(notificationPreferenceService.saveInitialNotificationSetting(eq(1L), eq(true), any(), eq(true), eq(null)))
+        given(notificationPreferenceService.saveInitialNotificationSetting(eq(1L), eq(true), any()))
             .willReturn(new NotificationSetting(11L, 1L));
 
         ProfileSetupResult result = service.setupProfile(1L, command);
@@ -84,7 +84,7 @@ class OnboardingServiceTest {
         assertThat(weightCaptor.getValue().getChangeFromPreviousKg()).isEqualByComparingTo(BigDecimal.ZERO);
 
         then(notificationPreferenceService).should()
-            .saveInitialNotificationSetting(eq(1L), eq(true), any(), eq(true), eq(null));
+            .saveInitialNotificationSetting(eq(1L), eq(true), any());
         then(notificationPreferenceService).should()
             .saveInitialExerciseSchedules(eq(1L), any());
     }
@@ -107,7 +107,7 @@ class OnboardingServiceTest {
             .willReturn(Optional.of(previous));
         given(weightRecordRepository.save(any(WeightRecord.class)))
             .willAnswer(invocation -> invocation.getArgument(0));
-        given(notificationPreferenceService.saveInitialNotificationSetting(eq(1L), eq(true), any(), eq(true), eq(null)))
+        given(notificationPreferenceService.saveInitialNotificationSetting(eq(1L), eq(true), any()))
             .willReturn(new NotificationSetting(11L, 1L));
 
         service.setupProfile(1L, command());
