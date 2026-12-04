@@ -200,7 +200,8 @@ public class WeeklyChallengeShareImageGenerator {
             source.cropRegion().width().doubleValue(), source.cropRegion().height().doubleValue());
         double fraction = Math.max(MIN_CROP_FRACTION, Math.min(1.0, croppedFraction));
         int targetLongEdge = (int) Math.ceil(Math.max(tile.width, tile.height) / fraction);
-        return readImage(source.imageBytes(), targetLongEdge);
+        // 읽기 단계는 목표의 2배를 남긴다. 한 열 배치는 칸이 넓어(1464px) 12MP 원본을 그대로 디코딩하므로 절반을 넘겨 칸 크기만 남긴다.
+        return readImage(source.imageBytes(), (targetLongEdge + 1) / 2);
     }
 
     private void drawTopScrim(Graphics2D graphics, Rectangle tile) {
