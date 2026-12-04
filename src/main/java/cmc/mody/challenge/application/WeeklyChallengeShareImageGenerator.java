@@ -42,6 +42,7 @@ public class WeeklyChallengeShareImageGenerator {
     private static final int GRID_HEIGHT = scaled(711);
     private static final int GRID_RADIUS = scaled(12.23);
     private static final int MAX_SINGLE_COLUMN_COUNT = 5;
+    private static final double MIN_CROP_FRACTION = 0.25;
     // 위쪽 흰 띠의 제목 상자(Figma 154:5458). 상자 가운데를 기준으로 -6.25도 돌린다.
     private static final double TITLE_ANGLE = Math.toRadians(-6.25);
     private static final int TITLE_CENTER_X = scaled(180.7);
@@ -135,7 +136,8 @@ public class WeeklyChallengeShareImageGenerator {
         for (int index = 0; index < tiles.size(); index++) {
             Rectangle tile = tiles.get(index);
             ShareImageSource source = sources.get(index);
-            BufferedImage photo = crop(sourceImage(source), source.cropRegion(), (double) tile.width / tile.height);
+            double tileRatio = (double) tile.width / tile.height;
+            BufferedImage photo = crop(sourceImage(source, tile), source.cropRegion(), tileRatio);
             graphics.drawImage(photo, tile.x, tile.y, tile.width, tile.height, null);
             drawTopScrim(graphics, tile);
         }
@@ -192,8 +194,13 @@ public class WeeklyChallengeShareImageGenerator {
         return end;
     }
 
-    private BufferedImage sourceImage(ShareImageSource source) {
-        return readImage(source.imageBytes());
+    /** 원본을 다 디코딩하면 한 장에 수십 MB라, 칸을 채울 만큼만 줄여 읽는다. 잘라 둔 영역이 작으면 그만큼 크게 읽는다. */
+    private BufferedImage sourceImage(ShareImageSource source, Rectangle tile) {
+        double croppedFraction = source.cropRegion() == null ? 1.0 : Math.min(
+            source.cropRegion().width().doubleValue(), source.cropRegion().height().doubleValue());
+        double fraction = Math.max(MIN_CROP_FRACTION, Math.min(1.0, croppedFraction));
+        int targetLongEdge = (int) Math.ceil(Math.max(tile.width, tile.height) / fraction);
+        return readImage(source.imageBytes(), targetLongEdge);
     }
 
     private void drawTopScrim(Graphics2D graphics, Rectangle tile) {
@@ -225,7 +232,8 @@ public class WeeklyChallengeShareImageGenerator {
     private void drawAvatar(Graphics2D graphics, ShareImageSource source, int x, int y) {
         Ellipse2D avatar = new Ellipse2D.Double(x, y, AVATAR_SIZE, AVATAR_SIZE);
         Shape previousClip = graphics.getClip();
-        BufferedImage profileImage = source.profileImageBytes() == null ? null : readImage(source.profileImageBytes());
+        byte[] profileBytes = source.profileImageBytes();
+        BufferedImage profileImage = profileBytes == null ? null : readImage(profileBytes, AVATAR_SIZE);
         if (profileImage != null) {
             graphics.setClip(avatar);
             graphics.drawImage(cropSquare(profileImage), x, y, AVATAR_SIZE, AVATAR_SIZE, null);
@@ -251,8 +259,12 @@ public class WeeklyChallengeShareImageGenerator {
     }
 
     BufferedImage readImage(byte[] bytes) {
+        return readImage(bytes, 0);
+    }
+
+    BufferedImage readImage(byte[] bytes, int targetLongEdge) {
         try {
-            BufferedImage image = ExifOrientedImageReader.read(bytes);
+            BufferedImage image = ExifOrientedImageReader.read(bytes, targetLongEdge);
             if (image == null) {
                 throw new GeneralException(ErrorStatus.UPLOAD_STORAGE_OPERATION_FAILED);
             }
