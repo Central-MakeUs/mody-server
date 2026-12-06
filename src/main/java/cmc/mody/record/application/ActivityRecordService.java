@@ -284,6 +284,7 @@ public class ActivityRecordService {
             writer.nickname(),
             writer.profileImageUrl(),
             record.recordedTime(),
+            record.recordedOn(),
             record.getMenu(),
             record.getExerciseDurationMinutes(),
             record.getExerciseName(),
@@ -412,7 +413,8 @@ public class ActivityRecordService {
                 joinedGroup.getGroupId(),
                 record.getId(),
                 record.getMemberId(),
-                joinedGroup.displayName(writer)
+                joinedGroup.displayName(writer),
+                record.recordedOn()
             )
         ));
     }
@@ -452,7 +454,8 @@ public class ActivityRecordService {
             RecordComment.write(idGenerator.nextId(), recordId, groupId, memberId, command.content())
         );
         notificationRequestService.requestCommentCreated(new CommentCreatedNotificationCommand(
-            recordId, groupId, comment.getId(), memberId, commenterNickname(groupMembers, memberId, member)
+            recordId, groupId, comment.getId(), memberId, commenterNickname(groupMembers, memberId, member),
+            record.recordedOn()
         ));
 
         log.info("comment created commentId={} recordId={} groupId={} length={} emojiId={}",

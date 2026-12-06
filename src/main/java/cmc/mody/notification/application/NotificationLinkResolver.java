@@ -21,7 +21,8 @@ public class NotificationLinkResolver {
             case WEEKLY_CHALLENGE_COMPLETED -> weeklyChallenge(groupIdFromPayloadOrReference(payload, event));
             case BUDDY_MEAL_RECORDED, BUDDY_EXERCISE_RECORDED -> groupRecordDetail(
                 NotificationPayload.requireLong(payload, "groupId"),
-                NotificationPayload.requireLong(payload, "recordId")
+                NotificationPayload.requireLong(payload, "recordId"),
+                payload.get("recordDate")
             );
             default -> null;
         };
@@ -75,13 +76,18 @@ public class NotificationLinkResolver {
         Long recordId = NotificationPayload.requireLong(payload, "recordId");
         Object groupId = payload.get("groupId");
         if (groupId instanceof Number numberValue) {
-            return groupRecordDetail(numberValue.longValue(), recordId);
+            return groupRecordDetail(numberValue.longValue(), recordId, payload.get("recordDate"));
         }
         return recordDetail(recordId);
     }
 
-    private String groupRecordDetail(Long groupId, Long recordId) {
-        return "/groups/%d/records/%d".formatted(groupId, recordId);
+    /** 앱은 날짜별 피드에서 상세로 들어가므로 기록 날짜(yyyy-MM-dd)를 date 쿼리로 붙인다. 날짜가 없는 예전 요청은 붙이지 않는다. */
+    private String groupRecordDetail(Long groupId, Long recordId, Object recordDate) {
+        String path = "/groups/%d/records/%d".formatted(groupId, recordId);
+        if (recordDate == null || !StringUtils.hasText(recordDate.toString())) {
+            return path;
+        }
+        return path + "?date=" + recordDate;
     }
 
     private String stepChallenge(Long groupId) {

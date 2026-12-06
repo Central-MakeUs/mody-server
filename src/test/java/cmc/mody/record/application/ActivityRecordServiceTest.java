@@ -425,10 +425,12 @@ class ActivityRecordServiceTest {
             .containsExactly(10L, 11L);
         then(notificationRequestService).should()
             .requestBuddyRecordCreated(
-                new BuddyRecordCreatedNotificationCommand(NotificationType.BUDDY_MEAL_RECORDED, 10L, 100L, 1L, "민석"));
+                new BuddyRecordCreatedNotificationCommand(
+                    NotificationType.BUDDY_MEAL_RECORDED, 10L, 100L, 1L, "민석", savedRecord.recordedOn()));
         then(notificationRequestService).should()
             .requestBuddyRecordCreated(
-                new BuddyRecordCreatedNotificationCommand(NotificationType.BUDDY_MEAL_RECORDED, 11L, 100L, 1L, "민석"));
+                new BuddyRecordCreatedNotificationCommand(
+                    NotificationType.BUDDY_MEAL_RECORDED, 11L, 100L, 1L, "민석", savedRecord.recordedOn()));
     }
 
     @Test
@@ -537,7 +539,7 @@ class ActivityRecordServiceTest {
         assertThat(savedComment.getContent()).isEqualTo("좋다");
         assertThat(savedComment.getEmojiId()).isNull();
         then(notificationRequestService).should().requestCommentCreated(
-            new CommentCreatedNotificationCommand(100L, 10L, 200L, 1L, "민석"));
+            new CommentCreatedNotificationCommand(100L, 10L, 200L, 1L, "민석", java.time.LocalDate.of(2026, 7, 1)));
     }
 
     @Test
