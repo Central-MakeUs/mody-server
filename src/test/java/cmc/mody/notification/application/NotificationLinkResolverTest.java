@@ -22,6 +22,12 @@ class NotificationLinkResolverTest {
             .isEqualTo("/records/meal");
         assertThat(resolver.resolve(event(
             NotificationType.COMMENT_CREATED,
+            Map.of("recordId", 10L, "groupId", 1L, "recordDate", "2026-12-06"),
+            "RECORD",
+            10L
+        ))).isEqualTo("/groups/1/records/10?date=2026-12-06");
+        assertThat(resolver.resolve(event(
+            NotificationType.COMMENT_CREATED,
             Map.of("recordId", 10L, "groupId", 1L),
             "RECORD",
             10L
@@ -39,10 +45,10 @@ class NotificationLinkResolverTest {
         )).isEqualTo("/groups/1/challenges?tab=weekly");
         assertThat(resolver.resolve(event(
             NotificationType.BUDDY_EXERCISE_RECORDED,
-            Map.of("groupId", 1L, "recordId", 10L),
+            Map.of("groupId", 1L, "recordId", 10L, "recordDate", "2026-12-06"),
             "RECORD",
             10L
-        ))).isEqualTo("/groups/1/records/10");
+        ))).isEqualTo("/groups/1/records/10?date=2026-12-06");
     }
 
     @Test

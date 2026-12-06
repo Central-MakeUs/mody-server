@@ -1,5 +1,6 @@
 package cmc.mody.notification.application;
 
+import java.time.LocalDate;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -27,6 +28,8 @@ import org.springframework.context.ApplicationEventPublisher;
 
 @ExtendWith(MockitoExtension.class)
 class NotificationRequestServiceTest {
+    private static final LocalDate DATE = LocalDate.of(2026, 10, 26);
+
     private static final ZoneId KST = ZoneId.of("Asia/Seoul");
 
     @Mock
@@ -46,7 +49,7 @@ class NotificationRequestServiceTest {
         service.requestBuddyRecordCreated(
 
             new BuddyRecordCreatedNotificationCommand(
-                NotificationType.BUDDY_EXERCISE_RECORDED, 10L, 50L, 1L, "민석"
+                NotificationType.BUDDY_EXERCISE_RECORDED, 10L, 50L, 1L, "민석", DATE
             ));
 
         then(eventPublisher).should().publishEvent(eventCaptor.capture());
@@ -58,6 +61,7 @@ class NotificationRequestServiceTest {
             .containsEntry("groupId", 10L)
             .containsEntry("recordId", 50L)
             .containsEntry("writerMemberId", 1L)
+            .containsEntry("recordDate", "2026-10-26")
             .containsEntry("nickname", "민석");
     }
 
@@ -68,7 +72,7 @@ class NotificationRequestServiceTest {
 
         service.requestBuddyRecordCreated(
 
-            new BuddyRecordCreatedNotificationCommand(NotificationType.BUDDY_MEAL_RECORDED, 10L, 50L, 1L, "민석"));
+            new BuddyRecordCreatedNotificationCommand(NotificationType.BUDDY_MEAL_RECORDED, 10L, 50L, 1L, "민석", DATE));
 
         then(eventPublisher).should(never()).publishEvent(any(Object.class));
     }
@@ -81,9 +85,9 @@ class NotificationRequestServiceTest {
 
         atMidnight.requestBuddyRecordCreated(
 
-            new BuddyRecordCreatedNotificationCommand(NotificationType.BUDDY_MEAL_RECORDED, 10L, 50L, 1L, "민석"));
+            new BuddyRecordCreatedNotificationCommand(NotificationType.BUDDY_MEAL_RECORDED, 10L, 50L, 1L, "민석", DATE));
         beforeFive.requestBuddyRecordCreated(
-            new BuddyRecordCreatedNotificationCommand(NotificationType.BUDDY_MEAL_RECORDED, 10L, 51L, 1L, "민석"));
+            new BuddyRecordCreatedNotificationCommand(NotificationType.BUDDY_MEAL_RECORDED, 10L, 51L, 1L, "민석", DATE));
 
         then(eventPublisher).should(never()).publishEvent(any(Object.class));
     }
