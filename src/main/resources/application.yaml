@@ -81,6 +81,12 @@ report-alert:
     group-window: ${REPORT_ALERT_GROUP_WINDOW:10m}
     buttons-enabled: ${REPORT_ALERT_BUTTONS_ENABLED:false}
 
+feedback-alert:
+  slack:
+    enabled: ${FEEDBACK_ALERT_ENABLED:false}
+    webhook-url: ${FEEDBACK_ALERT_WEBHOOK_URL:}
+    console-base-url: ${FEEDBACK_ALERT_CONSOLE_BASE_URL:}
+
 image:
   variant:
     enabled: ${IMAGE_VARIANT_ENABLED:false}
