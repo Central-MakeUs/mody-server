@@ -83,8 +83,9 @@ report-alert:
 
 feedback-alert:
   slack:
-    enabled: ${FEEDBACK_ALERT_ENABLED:false}
-    webhook-url: ${FEEDBACK_ALERT_WEBHOOK_URL:}
+    # 따로 정하지 않으면 서버 에러 알림 채널로 보낸다.
+    enabled: ${FEEDBACK_ALERT_ENABLED:${SLACK_ERROR_ALERT_ENABLED:false}}
+    webhook-url: ${FEEDBACK_ALERT_WEBHOOK_URL:${SLACK_ERROR_ALERT_WEBHOOK_URL:}}
     console-base-url: ${FEEDBACK_ALERT_CONSOLE_BASE_URL:}
 
 image:
