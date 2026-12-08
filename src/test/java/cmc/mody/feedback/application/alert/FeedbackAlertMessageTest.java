@@ -18,7 +18,7 @@ class FeedbackAlertMessageTest {
             new FeedbackAlertMessage.Options("prod", "https://console.example.com/"));
 
         assertThat(message)
-            .contains("*[prod] 새 의견이 접수됐어요*")
+            .startsWith(":speech_balloon: *[prod] 새 의견이 접수됐어요*")
             .contains("*유형*: 오류가 발생했어요")
             .contains("*보낸 사람*: 모&lt;나&gt; (`20`)")
             .contains("> 알림이 &lt;두 번&gt; 와요 &amp; 늦어요\n> 둘째 줄")
@@ -31,6 +31,7 @@ class FeedbackAlertMessageTest {
         String message = FeedbackAlertMessage.build(EVENT, null, new FeedbackAlertMessage.Options("dev", ""));
 
         assertThat(message)
+            .startsWith(":test_tube: *[dev] 새 의견이 접수됐어요*")
             .contains("*보낸 사람*: 알 수 없음 (`20`)")
             .endsWith("의견 ID `10`");
     }

@@ -7,6 +7,8 @@ import org.springframework.util.StringUtils;
 /** 의견 접수 Slack 메시지(mrkdwn). 회원이 쓴 내용은 Slack 서식으로 해석되지 않도록 이스케이프한다. */
 public final class FeedbackAlertMessage {
     static final String UNKNOWN_NICKNAME = "알 수 없음";
+    static final String PROD_EMOJI = ":speech_balloon:";
+    static final String TEST_EMOJI = ":test_tube:";
 
     /** 환경 이름과 운영 콘솔 주소(없으면 링크 생략). */
     public record Options(String environment, String consoleBaseUrl) {
@@ -17,11 +19,12 @@ public final class FeedbackAlertMessage {
 
     public static String build(FeedbackSubmittedEvent event, String nickname, Options options) {
         return """
-            :speech_balloon: *[%s] 새 의견이 접수됐어요*
+            %s *[%s] 새 의견이 접수됐어요*
             *유형*: %s
             *보낸 사람*: %s (`%d`)
             %s
             %s""".formatted(
+            emoji(options.environment()),
             options.environment(),
             event.feedbackType().label(),
             escape(StringUtils.hasText(nickname) ? nickname : UNKNOWN_NICKNAME),
@@ -29,6 +32,11 @@ public final class FeedbackAlertMessage {
             quote(event.content()),
             footer(event.feedbackId(), options.consoleBaseUrl())
         );
+    }
+
+    /** 실제 사용자 의견(prod)과 테스트 서버 의견을 한눈에 구분한다. */
+    private static String emoji(String environment) {
+        return environment.contains("prod") ? PROD_EMOJI : TEST_EMOJI;
     }
 
     private static String quote(String content) {
