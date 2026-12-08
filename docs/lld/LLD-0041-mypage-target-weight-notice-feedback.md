@@ -85,12 +85,13 @@ POST /api/v1/mypage/feedbacks
 - 메시지: 환경, 유형 문구, 보낸 사람 닉네임과 회원 id, 내용(인용), 의견 id, 콘솔 의견함 링크.
   회원이 쓴 닉네임 · 내용의 `& < >`는 이스케이프해 Slack 서식 · 멘션으로 해석되지 않게 한다.
 - 전송은 별도 스레드에서 하고, 실패는 로그만 남긴다. 의견 저장 응답에는 영향을 주지 않는다.
+- 채널은 따로 정하지 않으면 서버 에러 알림 채널이다(2026-12-08 결정). dev에는 에러 웹훅이 없어 보내지 않는다.
 - 묶음 전송은 하지 않는다. 의견은 신고보다 드물고 내용마다 따로 읽어야 한다.
 
 | 설정 (`feedback-alert.slack.*`) | 환경변수 | 기본값 | 설명 |
 | --- | --- | --- | --- |
-| `enabled` | `FEEDBACK_ALERT_ENABLED` | `false` | 끄면 보내지 않는다 |
-| `webhook-url` | `FEEDBACK_ALERT_WEBHOOK_URL` | 빈 값 | 비어 있으면 보내지 않는다 |
+| `enabled` | `FEEDBACK_ALERT_ENABLED` | `SLACK_ERROR_ALERT_ENABLED`, 없으면 `false` | 끄면 보내지 않는다 |
+| `webhook-url` | `FEEDBACK_ALERT_WEBHOOK_URL` | `SLACK_ERROR_ALERT_WEBHOOK_URL`, 없으면 빈 값 | 비어 있으면 보내지 않는다 |
 | `console-base-url` | `FEEDBACK_ALERT_CONSOLE_BASE_URL` | 빈 값 | 콘솔 링크 앞부분. 비어 있으면 링크를 뺀다 |
 
 ### 관리 API (관리 세션 또는 `X-Admin-Api-Key`)
@@ -127,4 +128,3 @@ V29(#299 신고 Slack)는 develop에만 있다. 운영 반영 시 V29를 먼저 
 ## 6. 미결정 사항
 
 - 체중 카드 "이전 체중"이 처음 기록인지 직전 기록인지.
-- 의견 접수 알림을 받을 Slack 채널(웹훅). 정해지기 전까지 dev · 운영 모두 꺼 둔다.
