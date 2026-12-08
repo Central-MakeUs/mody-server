@@ -7,6 +7,8 @@ import cmc.mody.admin.application.AdminFeedbackService;
 import cmc.mody.common.api.exception.GeneralException;
 import cmc.mody.common.api.status.ErrorStatus;
 import cmc.mody.feedback.application.dto.FeedbackCreateCommand;
+import cmc.mody.feedback.application.dto.FeedbackCreateResult;
+import cmc.mody.feedback.application.event.FeedbackSubmittedEvent;
 import cmc.mody.feedback.domain.FeedbackType;
 import cmc.mody.member.domain.Member;
 import cmc.mody.member.infrastructure.repository.MemberRepository;
@@ -18,10 +20,13 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.event.ApplicationEvents;
+import org.springframework.test.context.event.RecordApplicationEvents;
 import org.springframework.transaction.annotation.Transactional;
 
 @SpringBootTest
 @Transactional
+@RecordApplicationEvents
 class FeedbackServiceTest {
     private static final long MEMBER_ID = 9_840_001L;
     private static final long WITHDRAWN_MEMBER_ID = 9_840_002L;
@@ -30,6 +35,7 @@ class FeedbackServiceTest {
     @Autowired private AdminFeedbackService adminFeedbackService;
     @Autowired private MemberRepository memberRepository;
     @Autowired private EntityManager em;
+    @Autowired private ApplicationEvents events;
 
     @BeforeEach
     void setUp() {
@@ -77,5 +83,16 @@ class FeedbackServiceTest {
                 .isInstanceOfSatisfying(GeneralException.class,
                     e -> assertThat(e.getStatus()).isEqualTo(ErrorStatus.MYPAGE_FEEDBACK_INVALID));
         }
+    }
+
+    @Test
+    @DisplayName("의견을 저장하면 Slack 알림용 접수 이벤트를 발행한다.")
+    void publishSubmittedEvent() {
+        FeedbackCreateResult result = feedbackService.createFeedback(MEMBER_ID,
+            new FeedbackCreateCommand(FeedbackType.FEATURE_REQUEST, "  다크 모드가 있으면 좋겠어요 "));
+
+        assertThat(events.stream(FeedbackSubmittedEvent.class)).containsExactly(new FeedbackSubmittedEvent(
+            result.feedbackId(), MEMBER_ID, FeedbackType.FEATURE_REQUEST, "다크 모드가 있으면 좋겠어요"
+        ));
     }
 }
