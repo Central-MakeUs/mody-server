@@ -54,6 +54,15 @@ AS_OF = {
     "groups":     """SELECT COUNT(*) FROM mody_group
                      WHERE created_at < {d} + INTERVAL 1 DAY
                        AND (deleted_at IS NULL OR deleted_at >= {d} + INTERVAL 1 DAY)""",
+    # 활성 그룹: 그날까지 최근 7일 동안 2명 이상이 기록을 올린 그룹 (WAU와 같은 기간).
+    "active_groups": f"""SELECT COUNT(*) FROM (
+                         SELECT arg.group_id FROM activity_record_group arg
+                         JOIN mody_group g ON g.id = arg.group_id
+                         WHERE arg.status = 'ACTIVE' AND arg.deleted_at IS NULL
+                           AND (g.deleted_at IS NULL OR g.deleted_at >= {{d}} + INTERVAL 1 DAY)
+                           AND arg.uploaded_at >= {{d}} - INTERVAL 6 DAY AND arg.uploaded_at < {{d}} + INTERVAL 1 DAY
+                         GROUP BY arg.group_id HAVING COUNT(DISTINCT arg.member_id) >= 2
+                       ) t""",
     "ch_running": """SELECT COUNT(*) FROM group_challenge
                      WHERE starts_on <= {d} AND ends_on >= {d}
                        AND (deleted_at IS NULL OR deleted_at >= {d} + INTERVAL 1 DAY)""",
@@ -145,7 +154,10 @@ def build_blocks(v: dict, target: date) -> list:
         title("핵심 지표"),
         bullets([
             m("👥 전체 회원", "members", "명"),
-            m("🏠 활성 그룹", "groups", "개"),
+            m("🏠 활성 그룹", "active_groups", "개"),
+        ]),
+        bullets([[t(f"최근 7일 2명 이상 기록　·　전체 그룹 {v['groups']:,}개")]], indent=1),
+        bullets([
             m("🌱 신규 가입", "signup", "명"),
             m("🔥 활동 사용자", "dau", "명"),
         ]),
