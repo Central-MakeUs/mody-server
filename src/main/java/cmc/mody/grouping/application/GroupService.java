@@ -43,9 +43,9 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class GroupService {
-    private static final int GROUP_CODE_LENGTH = 8;
+    private static final int GROUP_CODE_LENGTH = 6;
     private static final int MAX_GROUP_CODE_GENERATION_ATTEMPTS = 20;
-    private static final char[] GROUP_CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789".toCharArray();
+    private static final char[] GROUP_CODE_CHARS = "0123456789".toCharArray();
 
     private final IdGenerator idGenerator;
     private final MemberRepository memberRepository;
@@ -136,6 +136,7 @@ public class GroupService {
 
     private ModyGroup getGroupByCode(String code) {
         return modyGroupRepository.findByCodeAndDeletedAtIsNull(code)
+            .or(() -> modyGroupRepository.findByLegacyCodeAndDeletedAtIsNull(code))
             .orElseThrow(() -> new GeneralException(ErrorStatus.GROUP_NOT_FOUND));
     }
 
@@ -271,7 +272,7 @@ public class GroupService {
     private String generateUniqueCode() {
         for (int attempt = 0; attempt < MAX_GROUP_CODE_GENERATION_ATTEMPTS; attempt++) {
             String code = randomCode();
-            if (!modyGroupRepository.existsByCodeAndDeletedAtIsNull(code)) {
+            if (!modyGroupRepository.existsByCode(code)) {
                 return code;
             }
         }
