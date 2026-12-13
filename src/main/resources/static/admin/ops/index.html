@@ -28,7 +28,7 @@
           <a class="nav-item" data-view="notices" href="/admin/notices"><span class="nav-icon">☰</span>공지사항</a>
           <a class="nav-item" data-view="feedbacks" href="/admin/feedbacks"><span class="nav-icon">✎</span>의견함</a>
           <a class="nav-item" data-view="stats" href="/admin/stats"><span class="nav-icon">◔</span>통계</a>
-          <a class="nav-item" data-view="audit" href="/admin/audit"><span class="nav-icon">⌘</span>작업 이력</a>
+          <a class="nav-item" id="audit-nav" data-view="audit" href="/admin/audit" style="display:none"><span class="nav-icon">⌘</span>작업 이력</a>
         </nav>
         <div class="sidebar-note">
           <span class="live-dot"></span><span id="sidebar-environment">환경 확인 중</span>
@@ -303,7 +303,7 @@
               <div>
                 <p class="eyebrow">AUDIT LOG</p>
                 <h1>작업 이력 <span class="env-badge" data-env></span></h1>
-                <p>관리 화면과 관리자 API로 실행한 변경 작업을 시간순으로 확인해요.</p>
+                <p>관리 화면 접근과 관리자 API 요청을 시간순으로 확인해요.</p>
               </div>
             </div>
             <form id="audit-filters" class="filters">

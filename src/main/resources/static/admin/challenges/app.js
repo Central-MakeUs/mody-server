@@ -937,6 +937,7 @@ async function init() {
   $("#environment").classList.toggle("prod", config.environment === "prod");
   $("#sidebar-environment").textContent = `${environment} 환경`;
   $("#account-email").textContent = admin.email;
+  $("#audit-nav").style.display = admin.canViewAudit ? "" : "none";
   $("#workspace").hidden = false;
   $("#login").hidden = true;
   await loadGroups();

@@ -97,6 +97,7 @@ function showWorkspace() {
   $("#login").hidden = true;
   $("#workspace").hidden = false;
   $("#account-email").textContent = admin.email;
+  $("#audit-nav").style.display = admin.canViewAudit ? "" : "none";
   const next = new URLSearchParams(location.search).get("next");
   if (next === "challenges") {
     location.assign("/admin/challenges");
@@ -169,7 +170,7 @@ async function loginWithGoogle({ credential }) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ credential }),
     });
-    showWorkspace();
+    location.reload();
   } catch (error) {
     message(
       "#login-message",

@@ -3,7 +3,7 @@
 - 관련 이슈: #223
 - 상태: 디자인 승인 및 구현 완료. 운영 OAuth 설정 준비 완료, 배포 후 실제 Google 로그인 검증 필요.
 - 브랜치: `feature/223-admin-console`
-- 최초 허용 계정: `kminseok5167@gmail.com`
+- 최초 로그인 허용 계정은 서버의 `ADMIN_BOOTSTRAP_EMAILS`에 쉼표로 구분해 설정한다.
 
 ## 화면 및 기술 범위
 

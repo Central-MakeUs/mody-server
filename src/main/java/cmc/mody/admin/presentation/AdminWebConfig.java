@@ -23,7 +23,9 @@ public class AdminWebConfig implements WebMvcConfigurer {
         sessions.ifAvailable(service -> registry
             .addInterceptor(new AdminRequestInterceptor(service, access.getObject(), audit.getObject(),
                 slackActions.getObject()))
-            .addPathPatterns("/api/v1/admin/**")
+            .addPathPatterns("/api/v1/admin/**", "/admin", "/admin/", "/admin/members", "/admin/reports",
+                "/admin/announcements", "/admin/stats", "/admin/audit", "/admin/groups", "/admin/notices",
+                "/admin/feedbacks", "/admin/challenges")
             .excludePathPatterns("/api/v1/admin/auth/**"));
         registry.addInterceptor(new org.springframework.web.servlet.HandlerInterceptor() {
             @Override
