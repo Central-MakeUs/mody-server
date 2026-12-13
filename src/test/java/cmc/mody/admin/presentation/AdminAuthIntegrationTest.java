@@ -22,18 +22,20 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
 @SpringBootTest(properties = { "admin.google-client-id=admin-web-test", "admin.api-key=machine-test-key",
-    "admin.bootstrap-emails=allowed@gmail.com" })
+    "admin.bootstrap-emails=allowed@gmail.com,audit-owner@gmail.com", "admin.audit-owner-email=audit-owner@gmail.com" })
 @AutoConfigureMockMvc
 @Transactional
 class AdminAuthIntegrationTest {
     @Autowired private MockMvc mvc;
     @Autowired private ObjectMapper mapper;
+    @Autowired private JdbcTemplate jdbc;
     @Autowired private AdminAccountRepository accounts;
     @MockitoBean private AdminGoogleIdentityVerifier verifier;
     private MockHttpSession session;
@@ -76,6 +78,34 @@ class AdminAuthIntegrationTest {
         mvc.perform(get("/api/v1/admin/challenge-overview").session(session)).andExpect(status().isOk());
         mvc.perform(get("/api/v1/admin/groups").session(session).header("X-Admin-Api-Key", "wrong"))
             .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void auditRecordsPageAndApiReadsButOtherAdminsAndMachineCannotReadIt() throws Exception {
+        login();
+        mvc.perform(get("/admin/groups").session(session).param("groupId", "123").param("keyword", "private"))
+            .andExpect(status().isOk());
+        mvc.perform(get("/api/v1/admin/groups").session(session)).andExpect(status().isOk());
+        mvc.perform(get("/admin/audit").session(session)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/v1/admin/audit-logs").session(session)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/v1/admin/audit-logs").header("X-Admin-Api-Key", "machine-test-key"))
+            .andExpect(status().isForbidden());
+
+        assertThat(jdbc.queryForList("""
+            SELECT request_path FROM admin_audit_log WHERE actor_label = ? AND http_method = 'GET'
+            """, String.class, "allowed@gmail.com"))
+            .contains("/admin/groups?groupId=123", "/api/v1/admin/groups");
+    }
+
+    @Test
+    void auditOwnerCanOpenPageAndReadAuditApi() throws Exception {
+        given(verifier.verify(anyString(), anyString())).willReturn(
+            new AdminGoogleIdentityVerifier.Identity("audit-owner", "audit-owner@gmail.com", true));
+        login();
+        mvc.perform(get("/api/v1/admin/auth/me").session(session))
+            .andExpect(jsonPath("$.result.canViewAudit").value(true));
+        mvc.perform(get("/admin/audit").session(session)).andExpect(status().isOk());
+        mvc.perform(get("/api/v1/admin/audit-logs").session(session)).andExpect(status().isOk());
     }
 
     @Test

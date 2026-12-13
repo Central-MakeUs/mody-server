@@ -8,24 +8,36 @@ import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.Base64;
 import java.util.List;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
 /**
- * 관리 화면과 관리자 API 키로 들어온 변경 요청(GET/HEAD/OPTIONS 제외)을 남기고 조회한다.
+ * 관리 화면 접근과 관리자 API 요청을 기록하고 조회한다.
  */
 @Slf4j
 @Service
-@RequiredArgsConstructor
 public class AdminAuditService {
     static final String MACHINE = "machine";
     private static final int MAX_PATH = 500;
     private final NamedParameterJdbcTemplate jdbc;
     private final IdGenerator ids;
+
+    private final String ownerEmail;
+
+    public AdminAuditService(NamedParameterJdbcTemplate jdbc, IdGenerator ids,
+        @Value("${admin.audit-owner-email:}") String ownerEmail) {
+        this.jdbc = jdbc;
+        this.ids = ids;
+        this.ownerEmail = ownerEmail.trim();
+    }
+
+    public boolean canView(AdminAccount account) {
+        return !ownerEmail.isEmpty() && account != null && ownerEmail.equalsIgnoreCase(account.getEmail());
+    }
 
     /** 이력 저장 실패가 원래 요청 결과를 바꾸지 않도록 예외를 삼킨다. */
     public void record(AdminAccount actor, String method, String path, int status) {

@@ -1,6 +1,7 @@
 package cmc.mody.admin.presentation;
 
 import cmc.mody.admin.application.AdminAccountService;
+import cmc.mody.admin.application.AdminAuditService;
 import cmc.mody.admin.application.AdminGoogleIdentityVerifier;
 import cmc.mody.admin.application.AdminSessionService;
 import cmc.mody.admin.domain.AdminAccount;
@@ -23,15 +24,18 @@ import org.springframework.web.bind.annotation.RestController;
 public class AdminAuthController {
     private final AdminSessionService sessions;
     private final AdminAccountService accounts;
+    private final AdminAuditService audit;
     private final AdminGoogleIdentityVerifier verifier;
     private final String clientId;
     private final Environment environment;
 
     public AdminAuthController(AdminSessionService sessions, AdminAccountService accounts,
-        AdminGoogleIdentityVerifier verifier, @Value("${admin.google-client-id:}") String clientId,
+        AdminAuditService audit, AdminGoogleIdentityVerifier verifier,
+        @Value("${admin.google-client-id:}") String clientId,
         Environment environment) {
         this.sessions = sessions;
         this.accounts = accounts;
+        this.audit = audit;
         this.verifier = verifier;
         this.clientId = clientId;
         this.environment = environment;
@@ -68,10 +72,10 @@ public class AdminAuthController {
 
     private CurrentAdmin current(AdminAccount account, HttpServletRequest request) {
         return new CurrentAdmin(account.getId().toString(), account.getEmail(), account.getRole(),
-            sessions.csrf(request));
+            sessions.csrf(request), audit.canView(account));
     }
 
     public record GoogleLogin(@NotBlank @Size(max = 8192) String credential) { }
-    public record CurrentAdmin(String id, String email, AdminRole role, String csrfToken) { }
+    public record CurrentAdmin(String id, String email, AdminRole role, String csrfToken, boolean canViewAudit) { }
     public record Config(String googleClientId, String environment, String csrfToken, String nonce) { }
 }
