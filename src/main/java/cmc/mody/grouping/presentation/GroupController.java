@@ -15,6 +15,8 @@ import cmc.mody.grouping.application.dto.GroupJoinCommand;
 import io.swagger.v3.oas.annotations.Parameter;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.util.List;
@@ -25,6 +27,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -65,6 +68,18 @@ public class GroupController {
     public ApiResponse<GroupListResponse> getMyGroups(@Parameter(hidden = true) @CurrentMember Long memberId) {
         GroupListResult result = groupService.getMyGroups(memberId);
         return ApiResponse.ok(GroupListResponse.from(result));
+    }
+
+    @PutMapping("/order")
+    public ApiResponse<Void> updateMyGroupOrder(
+        @Parameter(hidden = true) @CurrentMember Long memberId,
+        @Valid @RequestBody GroupOrderRequest request
+    ) {
+        groupService.updateMyGroupOrder(memberId, request.groupIds());
+        return ApiResponse.ok();
+    }
+
+    public record GroupOrderRequest(@NotNull List<@NotNull @Positive Long> groupIds) {
     }
 
     @GetMapping("/{groupId}/members")

@@ -33,7 +33,11 @@ import cmc.mody.record.infrastructure.repository.RecordCommentRepository;
 import cmc.mody.record.infrastructure.repository.RecordViewHistoryRepository;
 import java.security.SecureRandom;
 import java.time.LocalDateTime;
+import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -104,9 +108,27 @@ public class GroupService {
         List<GroupSummaryResult> groups = groupMemberRepository
             .findByMemberIdAndGroupMemberStatusAndDeletedAtIsNullOrderByJoinedAtAsc(memberId, GroupMemberStatus.JOINED)
             .stream()
+            .sorted(Comparator.comparing(GroupMember::getDisplayOrder, Comparator.nullsLast(Integer::compareTo))
+                .thenComparing(GroupMember::getJoinedAt)
+                .thenComparing(GroupMember::getId))
             .map(this::toGroupSummary)
             .toList();
         return new GroupListResult(groups);
+    }
+
+    @Transactional
+    public void updateMyGroupOrder(Long memberId, List<Long> groupIds) {
+        getMember(memberId);
+        List<GroupMember> memberships = groupMemberRepository
+            .findByMemberIdAndGroupMemberStatusAndDeletedAtIsNullOrderByIdAsc(memberId, GroupMemberStatus.JOINED);
+        Set<Long> joinedGroupIds = memberships.stream().map(GroupMember::getGroupId).collect(Collectors.toSet());
+        if (groupIds.size() != joinedGroupIds.size() || !joinedGroupIds.equals(new HashSet<>(groupIds))) {
+            throw new GeneralException(ErrorStatus.BAD_REQUEST);
+        }
+
+        for (GroupMember membership : memberships) {
+            membership.updateDisplayOrder(groupIds.indexOf(membership.getGroupId()));
+        }
     }
 
     @Transactional(readOnly = true)

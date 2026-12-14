@@ -41,6 +41,7 @@ GET /api/v1/groups/code
 POST /api/v1/groups
 POST /api/v1/groups/join
 GET /api/v1/groups
+PUT /api/v1/groups/order
 GET /api/v1/groups/{groupId}/members
 DELETE /api/v1/groups/{groupId}/members/me
 ```
@@ -59,6 +60,18 @@ DELETE /api/v1/groups/{groupId}/members/me
 }
 ```
 
+### 내 그룹 순서 저장
+
+`PUT /api/v1/groups/order` 요청에 현재 가입 중인 그룹 ID를 원하는 순서대로 모두 보낸다.
+
+```json
+{"groupIds":[102,101]}
+```
+
+저장 성공 시 HTTP 200을 반환한다. 누락, 중복, 가입하지 않은 그룹 ID가 있으면 HTTP 400을 반환한다.
+이후 `GET /api/v1/groups`는 저장한 순서로 응답한다. 순서를 저장하기 전에는 가입 순서대로 반환하고,
+이후 가입한 그룹은 저장된 그룹 뒤에 가입 순서대로 표시한다.
+
 ## 4. 데이터 모델
 
 - `mody_group`
@@ -72,6 +85,7 @@ DELETE /api/v1/groups/{groupId}/members/me
   - `group_member_status`: `JOINED`, `LEFT`.
   - `display_nickname`, `display_profile_image_key`: 그룹 내 노출용 회원 정보.
     가입 시 회원 정보를 복사하고, 프로필 닉네임 수정 시 현재 참여 중인 그룹의 `display_nickname`은 최신 닉네임으로 동기화한다.
+  - `display_order`: 회원별 목록 표시 순서. 저장 전에는 NULL.
   - `joined_at`, `left_at`: 그룹 참여/탈퇴 시각.
 - `record_view_history`
   - `viewer_member_id`: 기록을 확인한 회원 id.
