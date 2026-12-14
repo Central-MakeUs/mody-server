@@ -304,8 +304,8 @@ public class OnboardingController {
     public record GroupJoinRequest(
         @NotBlank(message = "그룹 코드는 필수입니다.")
         @Pattern(
-            regexp = "^(?:[0-9]{6}|[A-Z0-9]{8})$",
-            message = "그룹 코드는 숫자 6자리 또는 기존 영문 대문자·숫자 8자리여야 합니다."
+            regexp = "^[A-Z0-9]{8}$",
+            message = "그룹 코드는 영문 대문자 또는 숫자 8자리여야 합니다."
         )
         String code
     ) {
