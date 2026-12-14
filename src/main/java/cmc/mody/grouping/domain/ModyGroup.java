@@ -15,12 +15,16 @@ import lombok.NoArgsConstructor;
 @Table(
         name = "mody_group",
         indexes = {
-                @Index(name = "idx_mody_group_code", columnList = "code", unique = true)
+                @Index(name = "idx_mody_group_code", columnList = "code", unique = true),
+                @Index(name = "idx_mody_group_legacy_code", columnList = "legacy_code", unique = true)
         }
 )
 public class ModyGroup extends BaseEntity {
     @Column(nullable = false, length = 8)
     private String code;
+
+    @Column(name = "legacy_code", length = 8, updatable = false)
+    private String legacyCode;
 
     @Column(nullable = false, length = 30)
     private String name;

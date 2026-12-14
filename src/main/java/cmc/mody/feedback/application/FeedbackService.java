@@ -5,12 +5,14 @@ import cmc.mody.common.api.status.ErrorStatus;
 import cmc.mody.common.id.IdGenerator;
 import cmc.mody.feedback.application.dto.FeedbackCreateCommand;
 import cmc.mody.feedback.application.dto.FeedbackCreateResult;
+import cmc.mody.feedback.application.event.FeedbackSubmittedEvent;
 import cmc.mody.feedback.domain.Feedback;
 import cmc.mody.feedback.infrastructure.repository.FeedbackRepository;
 import cmc.mody.member.domain.Member;
 import cmc.mody.member.infrastructure.repository.MemberRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -21,6 +23,7 @@ public class FeedbackService {
     private final FeedbackRepository feedbackRepository;
     private final MemberRepository memberRepository;
     private final IdGenerator idGenerator;
+    private final ApplicationEventPublisher events;
 
     @Transactional
     public FeedbackCreateResult createFeedback(Long memberId, FeedbackCreateCommand command) {
@@ -30,6 +33,9 @@ public class FeedbackService {
         );
         log.info("feedback created feedbackId={} type={} length={}",
             feedback.getId(), feedback.getFeedbackType(), feedback.getContent().length());
+        events.publishEvent(new FeedbackSubmittedEvent(
+            feedback.getId(), memberId, feedback.getFeedbackType(), feedback.getContent()
+        ));
         return new FeedbackCreateResult(feedback.getId());
     }
 

@@ -23,3 +23,15 @@ jobs:
         run: |
           chmod +x ./gradlew
           ./gradlew clean build openapi3
+
+      - name: Coverage summary
+        if: always() && hashFiles('build/reports/jacoco/test/jacocoTestReport.xml') != ''
+        run: python3 scripts/ci/coverage_summary.py build/reports/jacoco/test/jacocoTestReport.xml >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload coverage report
+        if: always() && hashFiles('build/reports/jacoco/test/jacocoTestReport.xml') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: jacoco-report
+          path: build/reports/jacoco/test/html
+          retention-days: 14

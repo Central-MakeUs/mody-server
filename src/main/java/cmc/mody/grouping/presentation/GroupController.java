@@ -15,6 +15,8 @@ import cmc.mody.grouping.application.dto.GroupJoinCommand;
 import io.swagger.v3.oas.annotations.Parameter;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.util.List;
@@ -25,6 +27,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -67,6 +70,18 @@ public class GroupController {
         return ApiResponse.ok(GroupListResponse.from(result));
     }
 
+    @PutMapping("/order")
+    public ApiResponse<Void> updateMyGroupOrder(
+        @Parameter(hidden = true) @CurrentMember Long memberId,
+        @Valid @RequestBody GroupOrderRequest request
+    ) {
+        groupService.updateMyGroupOrder(memberId, request.groupIds());
+        return ApiResponse.ok();
+    }
+
+    public record GroupOrderRequest(@NotNull List<@NotNull @Positive Long> groupIds) {
+    }
+
     @GetMapping("/{groupId}/members")
     public ApiResponse<GroupMemberListResponse> getGroupMembers(
         @Parameter(hidden = true) @CurrentMember Long memberId,
@@ -107,8 +122,8 @@ public class GroupController {
     public record GroupJoinRequest(
         @NotBlank(message = "그룹 코드는 필수입니다.")
         @Pattern(
-            regexp = "^[A-Z0-9]{8}$",
-            message = "그룹 코드는 영문 대문자 또는 숫자 8자리여야 합니다."
+            regexp = "^(?:[0-9]{6}|[A-Z0-9]{8})$",
+            message = "그룹 코드는 숫자 6자리 또는 기존 영문 대문자·숫자 8자리여야 합니다."
         )
         String code
     ) {

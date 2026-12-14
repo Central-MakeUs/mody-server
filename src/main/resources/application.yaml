@@ -82,6 +82,13 @@ report-alert:
     group-window: ${REPORT_ALERT_GROUP_WINDOW:10m}
     buttons-enabled: ${REPORT_ALERT_BUTTONS_ENABLED:false}
 
+feedback-alert:
+  slack:
+    # 따로 정하지 않으면 서버 에러 알림 채널로 보낸다.
+    enabled: ${FEEDBACK_ALERT_ENABLED:${SLACK_ERROR_ALERT_ENABLED:false}}
+    webhook-url: ${FEEDBACK_ALERT_WEBHOOK_URL:${SLACK_ERROR_ALERT_WEBHOOK_URL:}}
+    console-base-url: ${FEEDBACK_ALERT_CONSOLE_BASE_URL:}
+
 image:
   variant:
     enabled: ${IMAGE_VARIANT_ENABLED:false}

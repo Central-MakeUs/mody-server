@@ -89,6 +89,47 @@ class GroupServiceTest {
     private ArgumentCaptor<GroupMember> groupMemberCaptor;
 
     @Test
+    void updateMyGroupOrderReturnsSavedOrderWithNewGroupsLast() {
+        GroupService service = service();
+        LocalDateTime joinedAt = LocalDateTime.of(2026, 6, 1, 0, 0);
+        GroupMember first = new GroupMember(20L, 1L, 10L, joinedAt);
+        GroupMember second = new GroupMember(21L, 1L, 11L, joinedAt.plusDays(1));
+        GroupMember newest = new GroupMember(22L, 1L, 12L, joinedAt.plusDays(2));
+        given(memberRepository.findById(1L)).willReturn(Optional.of(member()));
+        given(groupMemberRepository.findByMemberIdAndGroupMemberStatusAndDeletedAtIsNullOrderByIdAsc(
+            1L, GroupMemberStatus.JOINED)).willReturn(List.of(first, second));
+        given(groupMemberRepository.findByMemberIdAndGroupMemberStatusAndDeletedAtIsNullOrderByJoinedAtAsc(
+            1L, GroupMemberStatus.JOINED)).willReturn(List.of(first, second, newest));
+        given(modyGroupRepository.findById(10L)).willReturn(Optional.of(new ModyGroup(10L, "AAAA2345", "첫 그룹")));
+        given(modyGroupRepository.findById(11L)).willReturn(Optional.of(new ModyGroup(11L, "BBBB2345", "둘째 그룹")));
+        given(modyGroupRepository.findById(12L)).willReturn(Optional.of(new ModyGroup(12L, "CCCC2345", "새 그룹")));
+
+        service.updateMyGroupOrder(1L, List.of(11L, 10L));
+
+        assertThat(service.getMyGroups(1L).groups()).extracting(group -> group.groupId())
+            .containsExactly(11L, 10L, 12L);
+    }
+
+    @Test
+    void updateMyGroupOrderRejectsInvalidListsWithoutChangingOrder() {
+        GroupService service = service();
+        GroupMember first = new GroupMember(20L, 1L, 10L, LocalDateTime.now());
+        GroupMember second = new GroupMember(21L, 1L, 11L, LocalDateTime.now());
+        given(memberRepository.findById(1L)).willReturn(Optional.of(member()));
+        given(groupMemberRepository.findByMemberIdAndGroupMemberStatusAndDeletedAtIsNullOrderByIdAsc(
+            1L, GroupMemberStatus.JOINED)).willReturn(List.of(first, second));
+
+        assertThatThrownBy(() -> service.updateMyGroupOrder(1L, List.of(10L)))
+            .isInstanceOf(GeneralException.class);
+        assertThatThrownBy(() -> service.updateMyGroupOrder(1L, List.of(10L, 10L)))
+            .isInstanceOf(GeneralException.class);
+        assertThatThrownBy(() -> service.updateMyGroupOrder(1L, List.of(10L, 99L)))
+            .isInstanceOf(GeneralException.class);
+        assertThat(first.getDisplayOrder()).isNull();
+        assertThat(second.getDisplayOrder()).isNull();
+    }
+
+    @Test
     @DisplayName("그룹을 생성하면 생성자가 그룹 구성원으로 저장된다.")
     void createGroup() {
         GroupService service = service();
@@ -96,7 +137,7 @@ class GroupServiceTest {
         given(memberRepository.findById(1L)).willReturn(Optional.of(member));
         given(groupMemberRepository.countByMemberIdAndGroupMemberStatusAndDeletedAtIsNull(1L, GroupMemberStatus.JOINED))
             .willReturn(0L);
-        given(modyGroupRepository.existsByCodeAndDeletedAtIsNull(any(String.class))).willReturn(false);
+        given(modyGroupRepository.existsByCode(any(String.class))).willReturn(false);
         given(idGenerator.nextId()).willReturn(10L, 20L);
         given(modyGroupRepository.save(any(ModyGroup.class))).willAnswer(invocation -> invocation.getArgument(0));
 
@@ -104,7 +145,7 @@ class GroupServiceTest {
 
         assertThat(result.groupId()).isEqualTo(10L);
         assertThat(result.name()).isEqualTo("모디 그룹");
-        assertThat(result.code()).hasSize(8);
+        assertThat(result.code()).matches("[0-9]{6}");
         then(modyGroupRepository).should().save(groupCaptor.capture());
         then(groupMemberRepository).should().save(groupMemberCaptor.capture());
         assertThat(groupCaptor.getValue().getCode()).isEqualTo(result.code());
@@ -121,9 +162,9 @@ class GroupServiceTest {
     void joinGroup() {
         GroupService service = service();
         Member member = member();
-        ModyGroup group = new ModyGroup(10L, "ABCD2345", "모디 그룹");
+        ModyGroup group = new ModyGroup(10L, "012345", "모디 그룹");
         given(memberRepository.findById(1L)).willReturn(Optional.of(member));
-        given(modyGroupRepository.findByCodeAndDeletedAtIsNull("ABCD2345")).willReturn(Optional.of(group));
+        given(modyGroupRepository.findByLegacyCodeAndDeletedAtIsNull("ABCD2345")).willReturn(Optional.of(group));
         given(groupMemberRepository.existsByMemberIdAndGroupIdAndGroupMemberStatusAndDeletedAtIsNull(
             1L,
             10L,
@@ -137,7 +178,7 @@ class GroupServiceTest {
 
         GroupJoinResult result = service.joinGroup(1L, new GroupJoinCommand("ABCD2345"));
 
-        assertThat(result).isEqualTo(new GroupJoinResult(10L, "ABCD2345", "모디 그룹", 8));
+        assertThat(result).isEqualTo(new GroupJoinResult(10L, "012345", "모디 그룹", 8));
         then(groupMemberRepository).should().save(groupMemberCaptor.capture());
         assertThat(groupMemberCaptor.getValue().getGroupId()).isEqualTo(10L);
         assertThat(member.isGroupOnboardingCompleted()).isTrue();

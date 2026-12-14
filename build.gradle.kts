@@ -11,13 +11,33 @@ plugins {
     id("io.spring.dependency-management") version "1.1.7"
     id("com.epages.restdocs-api-spec") version "0.19.4"
     checkstyle
+    jacoco
 }
 
-// docs/policy/clean-code.md 3장의 숫자 기준. 기존 코드를 정리할 때까지는 경고만 낸다.
+// docs/policy/clean-code.md 3장의 숫자 기준. 경고가 하나라도 있으면 빌드를 실패시킨다.
 checkstyle {
     toolVersion = "10.21.1"
     configFile = file("config/checkstyle/checkstyle.xml")
-    isIgnoreFailures = true
+    isIgnoreFailures = false
+    maxWarnings = 0
+}
+
+// 테스트 커버리지는 리포트만 만든다. 기준치는 수치를 지켜본 뒤 정한다.
+jacoco {
+    toolVersion = "0.8.12"
+}
+
+tasks.jacocoTestReport {
+    dependsOn(tasks.test)
+    reports {
+        xml.required = true
+        html.required = true
+        csv.required = false
+    }
+    // 리소스(openapi 복사본)는 빼고 컴파일된 클래스만 본다
+    classDirectories.setFrom(sourceSets.main.get().output.classesDirs.map {
+        fileTree(it) { exclude("cmc/mody/ModyApplication*") }
+    })
 }
 
 tasks.named("checkstyleTest") {
@@ -80,6 +100,7 @@ dependencies {
 tasks.withType<Test> {
     useJUnitPlatform()
     outputs.dir(layout.buildDirectory.dir("generated-snippets"))
+    finalizedBy(tasks.jacocoTestReport)
 }
 
 configure<OpenApi3Extension> {

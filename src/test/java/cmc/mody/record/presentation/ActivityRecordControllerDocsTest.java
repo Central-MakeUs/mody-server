@@ -339,6 +339,7 @@ class ActivityRecordControllerDocsTest {
                         "민석",
                         "https://storage.example.com/profiles/member-1.jpg",
                         java.time.LocalTime.of(12, 30),
+                        java.time.LocalDate.of(2026, 7, 1),
                         "샐러드",
                         null,
                         null,
@@ -355,6 +356,7 @@ class ActivityRecordControllerDocsTest {
                         "민석",
                         "https://storage.example.com/profiles/member-1.jpg",
                         java.time.LocalTime.of(20, 0),
+                        java.time.LocalDate.of(2026, 7, 1),
                         null,
                         40,
                         "러닝",
@@ -401,6 +403,9 @@ class ActivityRecordControllerDocsTest {
                              .type(JsonFieldType.STRING)
                              .description("작성자 프로필 이미지"),
                         fieldWithPath("result.records[].recordedTime").type(JsonFieldType.STRING).description("기록 시간"),
+                        fieldWithPath("result.records[].recordedOn")
+                            .type(JsonFieldType.STRING)
+                            .description("기록 날짜(yyyy-MM-dd, 기록을 올린 날). 날짜별 피드의 date와 같다"),
                         fieldWithPath("result.records[].menu")
                              .type(JsonFieldType.VARIES)
                              .optional()

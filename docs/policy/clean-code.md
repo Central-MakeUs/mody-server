@@ -143,5 +143,6 @@ public RecordCreateResult createRecord(Long memberId, RecordCreateCommand comman
 ## 7. 적용과 검사
 
 - 리뷰에서 이 문서의 절 번호로 지적한다. 예: "3장 들여쓰기", "1.1 상태 질문".
-- 숫자로 잴 수 있는 3장 기준은 Checkstyle로 검사한다. 처음에는 경고만 띄우고, 큰 서비스를 정리한 뒤 실패로 바꾼다.
+- 숫자로 잴 수 있는 3장 기준은 Checkstyle로 검사한다. 위반이 하나라도 있으면 빌드가 실패한다(2026-12-03, 기존 위반 정리 후 전환).
+- 테스트 커버리지는 JaCoCo 리포트로 CI 작업 요약에 남긴다. 기준치는 아직 두지 않는다.
 - 이 문서와 다르게 써야 하면 PR 본문에 이유를 적는다.

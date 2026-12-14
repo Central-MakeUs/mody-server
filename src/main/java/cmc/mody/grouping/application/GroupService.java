@@ -33,7 +33,11 @@ import cmc.mody.record.infrastructure.repository.RecordCommentRepository;
 import cmc.mody.record.infrastructure.repository.RecordViewHistoryRepository;
 import java.security.SecureRandom;
 import java.time.LocalDateTime;
+import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -43,9 +47,9 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class GroupService {
-    private static final int GROUP_CODE_LENGTH = 8;
+    private static final int GROUP_CODE_LENGTH = 6;
     private static final int MAX_GROUP_CODE_GENERATION_ATTEMPTS = 20;
-    private static final char[] GROUP_CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789".toCharArray();
+    private static final char[] GROUP_CODE_CHARS = "0123456789".toCharArray();
 
     private final IdGenerator idGenerator;
     private final MemberRepository memberRepository;
@@ -104,9 +108,27 @@ public class GroupService {
         List<GroupSummaryResult> groups = groupMemberRepository
             .findByMemberIdAndGroupMemberStatusAndDeletedAtIsNullOrderByJoinedAtAsc(memberId, GroupMemberStatus.JOINED)
             .stream()
+            .sorted(Comparator.comparing(GroupMember::getDisplayOrder, Comparator.nullsLast(Integer::compareTo))
+                .thenComparing(GroupMember::getJoinedAt)
+                .thenComparing(GroupMember::getId))
             .map(this::toGroupSummary)
             .toList();
         return new GroupListResult(groups);
+    }
+
+    @Transactional
+    public void updateMyGroupOrder(Long memberId, List<Long> groupIds) {
+        getMember(memberId);
+        List<GroupMember> memberships = groupMemberRepository
+            .findByMemberIdAndGroupMemberStatusAndDeletedAtIsNullOrderByIdAsc(memberId, GroupMemberStatus.JOINED);
+        Set<Long> joinedGroupIds = memberships.stream().map(GroupMember::getGroupId).collect(Collectors.toSet());
+        if (groupIds.size() != joinedGroupIds.size() || !joinedGroupIds.equals(new HashSet<>(groupIds))) {
+            throw new GeneralException(ErrorStatus.BAD_REQUEST);
+        }
+
+        for (GroupMember membership : memberships) {
+            membership.updateDisplayOrder(groupIds.indexOf(membership.getGroupId()));
+        }
     }
 
     @Transactional(readOnly = true)
@@ -136,6 +158,7 @@ public class GroupService {
 
     private ModyGroup getGroupByCode(String code) {
         return modyGroupRepository.findByCodeAndDeletedAtIsNull(code)
+            .or(() -> modyGroupRepository.findByLegacyCodeAndDeletedAtIsNull(code))
             .orElseThrow(() -> new GeneralException(ErrorStatus.GROUP_NOT_FOUND));
     }
 
@@ -271,7 +294,7 @@ public class GroupService {
     private String generateUniqueCode() {
         for (int attempt = 0; attempt < MAX_GROUP_CODE_GENERATION_ATTEMPTS; attempt++) {
             String code = randomCode();
-            if (!modyGroupRepository.existsByCodeAndDeletedAtIsNull(code)) {
+            if (!modyGroupRepository.existsByCode(code)) {
                 return code;
             }
         }

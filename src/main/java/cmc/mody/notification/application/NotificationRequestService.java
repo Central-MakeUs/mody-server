@@ -59,7 +59,8 @@ public class NotificationRequestService {
                 "groupId", command.groupId(),
                 "commentId", command.commentId(),
                 "commenterMemberId", command.commenterMemberId(),
-                "nickname", command.nickname()
+                "nickname", command.nickname(),
+                "recordDate", command.recordDate().toString()
             ),
             "RECORD",
             command.recordId()
@@ -177,7 +178,8 @@ public class NotificationRequestService {
                 "groupId", command.groupId(),
                 "recordId", command.recordId(),
                 "writerMemberId", command.writerMemberId(),
-                "nickname", command.nickname()
+                "nickname", command.nickname(),
+                "recordDate", command.recordDate().toString()
             ),
             "RECORD",
             command.recordId()

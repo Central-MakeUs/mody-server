@@ -2,10 +2,12 @@ package cmc.mody.grouping.infrastructure.repository;
 
 import cmc.mody.grouping.domain.GroupMember;
 import cmc.mody.grouping.domain.GroupMemberStatus;
+import jakarta.persistence.LockModeType;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -32,6 +34,12 @@ public interface GroupMemberRepository extends JpaRepository<GroupMember, Long> 
     );
 
     List<GroupMember> findByMemberIdAndGroupMemberStatusAndDeletedAtIsNull(
+        Long memberId,
+        GroupMemberStatus status
+    );
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    List<GroupMember> findByMemberIdAndGroupMemberStatusAndDeletedAtIsNullOrderByIdAsc(
         Long memberId,
         GroupMemberStatus status
     );

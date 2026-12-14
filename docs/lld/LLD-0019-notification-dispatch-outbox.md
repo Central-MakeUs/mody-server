@@ -178,14 +178,15 @@ public record NotificationRequestedEvent(
 | GROUP_MEMBER_JOINED | `/groups/{groupId}/home` | 해당 그룹 홈 |
 | EXERCISE_REMINDER | `/records/exercise` | 운동 기록 입력 |
 | MEAL_REMINDER | `/records/meal` | 식사 기록 입력 |
-| COMMENT_CREATED | `/records/{recordId}` | 댓글이 달린 게시글 상세 |
+| COMMENT_CREATED | `/groups/{groupId}/records/{recordId}?date={yyyy-MM-dd}` | 댓글이 달린 그룹의 게시글 상세(#305). 8~9월 초기 알림은 `/records/{recordId}` |
 | GROUP_RECORD_STREAK_RISK | `/groups/{groupId}/home` | 최근 방문한 그룹 홈 |
 | BUDDY_NUDGE | `/groups/{groupId}/home` | 콕 찌른 회원이 있는 그룹 |
 | STEP_CHALLENGE_COMPLETED | `/groups/{groupId}/challenges/step` | 해당 그룹 걸음 수 챌린지 |
 | WEEKLY_CHALLENGE_COMPLETED | `/groups/{groupId}/challenges?tab=weekly` | 해당 그룹 챌린지 탭 |
-| BUDDY_MEAL_RECORDED, BUDDY_EXERCISE_RECORDED | `/groups/{groupId}/records/{recordId}` | 해당 게시물 상세. 삭제된 게시물이면 앱에서 피드로 이동 |
+| BUDDY_MEAL_RECORDED, BUDDY_EXERCISE_RECORDED | `/groups/{groupId}/records/{recordId}?date={yyyy-MM-dd}` | 해당 게시물 상세. 삭제된 게시물이면 앱에서 피드로 이동 |
 
 `link`는 알림 생성 시점에 계산해 저장한다.
+기록 상세 link의 `date`는 기록 날짜(올린 날, KST)다. 앱이 날짜별 피드에서 상세로 들어가므로 붙인다(#331, 기존 알림은 V32로 보정).
 과거 데이터처럼 `link`가 비어 있으면 `notification_type`, `reference_type`, `reference_id` 기준으로 fallback 계산한다.
 
 ## 8. 알림 정책
