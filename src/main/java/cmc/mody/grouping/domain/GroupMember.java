@@ -13,10 +13,12 @@ import java.time.LocalDateTime;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.DynamicUpdate;
 
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @Entity
+@DynamicUpdate
 @Table(
         name = "group_member",
         indexes = {
@@ -46,6 +48,13 @@ public class GroupMember extends BaseEntity {
 
     @Column(name = "left_at")
     private LocalDateTime leftAt;
+
+    @Column(name = "display_order")
+    private Integer displayOrder;
+
+    public void updateDisplayOrder(int displayOrder) {
+        this.displayOrder = displayOrder;
+    }
 
     public GroupMember(Long id, Long memberId, Long groupId, LocalDateTime joinedAt) {
         super(id);

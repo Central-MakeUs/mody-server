@@ -89,6 +89,47 @@ class GroupServiceTest {
     private ArgumentCaptor<GroupMember> groupMemberCaptor;
 
     @Test
+    void updateMyGroupOrderReturnsSavedOrderWithNewGroupsLast() {
+        GroupService service = service();
+        LocalDateTime joinedAt = LocalDateTime.of(2026, 6, 1, 0, 0);
+        GroupMember first = new GroupMember(20L, 1L, 10L, joinedAt);
+        GroupMember second = new GroupMember(21L, 1L, 11L, joinedAt.plusDays(1));
+        GroupMember newest = new GroupMember(22L, 1L, 12L, joinedAt.plusDays(2));
+        given(memberRepository.findById(1L)).willReturn(Optional.of(member()));
+        given(groupMemberRepository.findByMemberIdAndGroupMemberStatusAndDeletedAtIsNullOrderByIdAsc(
+            1L, GroupMemberStatus.JOINED)).willReturn(List.of(first, second));
+        given(groupMemberRepository.findByMemberIdAndGroupMemberStatusAndDeletedAtIsNullOrderByJoinedAtAsc(
+            1L, GroupMemberStatus.JOINED)).willReturn(List.of(first, second, newest));
+        given(modyGroupRepository.findById(10L)).willReturn(Optional.of(new ModyGroup(10L, "AAAA2345", "첫 그룹")));
+        given(modyGroupRepository.findById(11L)).willReturn(Optional.of(new ModyGroup(11L, "BBBB2345", "둘째 그룹")));
+        given(modyGroupRepository.findById(12L)).willReturn(Optional.of(new ModyGroup(12L, "CCCC2345", "새 그룹")));
+
+        service.updateMyGroupOrder(1L, List.of(11L, 10L));
+
+        assertThat(service.getMyGroups(1L).groups()).extracting(group -> group.groupId())
+            .containsExactly(11L, 10L, 12L);
+    }
+
+    @Test
+    void updateMyGroupOrderRejectsInvalidListsWithoutChangingOrder() {
+        GroupService service = service();
+        GroupMember first = new GroupMember(20L, 1L, 10L, LocalDateTime.now());
+        GroupMember second = new GroupMember(21L, 1L, 11L, LocalDateTime.now());
+        given(memberRepository.findById(1L)).willReturn(Optional.of(member()));
+        given(groupMemberRepository.findByMemberIdAndGroupMemberStatusAndDeletedAtIsNullOrderByIdAsc(
+            1L, GroupMemberStatus.JOINED)).willReturn(List.of(first, second));
+
+        assertThatThrownBy(() -> service.updateMyGroupOrder(1L, List.of(10L)))
+            .isInstanceOf(GeneralException.class);
+        assertThatThrownBy(() -> service.updateMyGroupOrder(1L, List.of(10L, 10L)))
+            .isInstanceOf(GeneralException.class);
+        assertThatThrownBy(() -> service.updateMyGroupOrder(1L, List.of(10L, 99L)))
+            .isInstanceOf(GeneralException.class);
+        assertThat(first.getDisplayOrder()).isNull();
+        assertThat(second.getDisplayOrder()).isNull();
+    }
+
+    @Test
     @DisplayName("그룹을 생성하면 생성자가 그룹 구성원으로 저장된다.")
     void createGroup() {
         GroupService service = service();

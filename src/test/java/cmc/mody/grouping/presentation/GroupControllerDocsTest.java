@@ -9,12 +9,14 @@ import static com.epages.restdocs.apispec.ResourceDocumentation.resource;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.then;
 import static org.mockito.BDDMockito.willThrow;
 import static org.springframework.restdocs.payload.PayloadDocumentation.fieldWithPath;
 import static org.springframework.restdocs.request.RequestDocumentation.parameterWithName;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import cmc.mody.auth.application.token.TokenProvider;
@@ -93,6 +95,33 @@ class GroupControllerDocsTest {
         CurrentMemberArgumentResolver currentMemberArgumentResolver(TokenProvider tokenProvider) {
             return new CurrentMemberArgumentResolver(tokenProvider);
         }
+    }
+
+    @Test
+    void updateMyGroupOrder() throws Exception {
+        given(tokenProvider.getMemberIdByAccessToken("access-token")).willReturn(1L);
+
+        mockMvc.perform(put("/api/v1/groups/order")
+                .header("Authorization", "Bearer access-token")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"groupIds":[102,101]}
+                    """))
+            .andExpect(status().isOk())
+            .andDo(document("group-order-update",
+                resource(ResourceSnippetParameters.builder()
+                    .tag("Group")
+                    .summary("내 그룹 표시 순서 저장")
+                    .description("현재 가입한 그룹 ID를 먼저 표시할 순서대로 모두 보낸다.")
+                    .requestFields(fieldWithPath("groupIds")
+                        .type(JsonFieldType.ARRAY)
+                        .description("표시 순서대로 나열한 그룹 ID"))
+                    .responseFields(commonResponseFields())
+                    .build()
+                )
+            ));
+
+        then(groupService).should().updateMyGroupOrder(1L, List.of(102L, 101L));
     }
 
     @Test
