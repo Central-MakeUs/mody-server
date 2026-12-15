@@ -1075,7 +1075,7 @@ async function loadAudit(reset) {
     });
     audit.cursor = page.nextCursor;
     $("#audit-more").hidden = !page.hasMore;
-    message("#audit-message", $("#audit-rows").children.length ? "" : "기록된 변경 작업이 없어요.");
+    message("#audit-message", $("#audit-rows").children.length ? "" : "기록된 관리자 활동이 없어요.");
   } catch (error) {
     if (generation === audit.generation) message("#audit-message", error.message, true);
   } finally {
@@ -1233,6 +1233,7 @@ async function init() {
     throw error;
   }
   $("#account-email").textContent = admin.email;
+  $("#audit-nav").style.display = admin.canViewAudit ? "" : "none";
   $("#workspace").hidden = false;
   show(currentView());
 }
