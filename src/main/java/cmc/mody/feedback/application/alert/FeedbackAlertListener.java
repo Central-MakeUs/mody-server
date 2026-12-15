@@ -34,7 +34,7 @@ public class FeedbackAlertListener {
             String nickname = memberRepository.findById(event.memberId()).map(Member::getNickname).orElse(null);
             FeedbackAlertMessage.Options options =
                 new FeedbackAlertMessage.Options(environmentLabel(), properties.getConsoleBaseUrl());
-            sender.send(properties.getWebhookUrl(), FeedbackAlertMessage.build(event, nickname, options));
+            sender.sendPayload(properties.getWebhookUrl(), FeedbackAlertMessage.build(event, nickname, options));
         } catch (RuntimeException exception) {
             log.warn("feedback alert failed feedbackId={} reason={}", event.feedbackId(), exception.toString());
         }
