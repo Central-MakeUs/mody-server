@@ -34,7 +34,7 @@ public final class FeedbackAlertMessage {
         blocks.add(metaFieldsBlock(event, displayNickname));
         blocks.add(Map.of("type", "divider"));
         blocks.add(contentBlock(event.content()));
-        blocks.add(contextBlock(event.feedbackId(), options.environment()));
+        blocks.add(contextBlock(event.feedbackId(), options.environment(), prod));
         if (StringUtils.hasText(options.consoleBaseUrl())) {
             blocks.add(consoleActionBlock(options.consoleBaseUrl()));
         }
@@ -44,7 +44,7 @@ public final class FeedbackAlertMessage {
         attachment.put("blocks", blocks);
 
         Map<String, Object> payload = new LinkedHashMap<>();
-        payload.put("text", fallbackText(event, displayNickname, options.environment()));
+        payload.put("text", fallbackText(event, displayNickname, options.environment(), prod));
         payload.put("attachments", List.of(attachment));
         return payload;
     }
@@ -97,11 +97,14 @@ public final class FeedbackAlertMessage {
         );
     }
 
-    private static Map<String, Object> contextBlock(Long feedbackId, String environment) {
+    private static Map<String, Object> contextBlock(Long feedbackId, String environment, boolean prod) {
+        String text = prod
+            ? "<!channel> · 환경: `%s` · 의견 ID: `#%d`".formatted(environment, feedbackId)
+            : "환경: `%s` · 의견 ID: `#%d`".formatted(environment, feedbackId);
         return Map.of(
             "type", "context",
             "elements", List.of(
-                Map.of("type", "mrkdwn", "text", "환경: `%s` · 의견 ID: `#%d`".formatted(environment, feedbackId))
+                Map.of("type", "mrkdwn", "text", text)
             )
         );
     }
@@ -122,9 +125,12 @@ public final class FeedbackAlertMessage {
         );
     }
 
-    private static String fallbackText(FeedbackSubmittedEvent event, String displayNickname, String environment) {
-        return "[%s] 새 고객 의견 (%s) · %s".formatted(
-            environment, event.feedbackType().label(), displayNickname);
+    private static String fallbackText(
+        FeedbackSubmittedEvent event, String displayNickname, String environment, boolean prod
+    ) {
+        String prefix = prod ? "<!channel> " : "";
+        return "%s[%s] 새 고객 의견 (%s) · %s".formatted(
+            prefix, environment, event.feedbackType().label(), displayNickname);
     }
 
     private static String escape(String text) {
