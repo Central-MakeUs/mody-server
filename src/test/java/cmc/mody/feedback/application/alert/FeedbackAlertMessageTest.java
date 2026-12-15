@@ -20,7 +20,7 @@ class FeedbackAlertMessageTest {
         Map<String, Object> payload = FeedbackAlertMessage.build(
             BUG_EVENT, "모<나>", new FeedbackAlertMessage.Options("prod", "https://console.example.com/"));
 
-        assertThat(payload.get("text")).isEqualTo("[prod] 새 고객 의견 (오류가 발생했어요) · 모<나>");
+        assertThat(payload.get("text")).isEqualTo("<!channel> [prod] 새 고객 의견 (오류가 발생했어요) · 모<나>");
         List<Map<String, Object>> attachments = (List<Map<String, Object>>) payload.get("attachments");
         assertThat(attachments).hasSize(1);
         assertThat(attachments.get(0).get("color")).isEqualTo(FeedbackAlertMessage.COLOR_BUG);
@@ -34,7 +34,7 @@ class FeedbackAlertMessageTest {
             .contains("모&lt;나&gt; (`20`)");
         assertThat(((Map<String, Object>) blocks.get(3).get("text")).get("text"))
             .isEqualTo("알림이 &lt;두 번&gt; 와요 &amp; 늦어요\n둘째 줄");
-        assertThat(blocks.get(4).toString()).contains("환경: `prod` · 의견 ID: `#10`");
+        assertThat(blocks.get(4).toString()).contains("<!channel> · 환경: `prod` · 의견 ID: `#10`");
         assertThat(blocks.get(5).toString()).contains("https://console.example.com/admin/feedbacks");
     }
 
@@ -80,5 +80,6 @@ class FeedbackAlertMessageTest {
         assertThat(((Map<String, Object>) blocks.get(0).get("text")).get("text"))
             .isEqualTo("🧪 [dev] 새 고객 의견이 접수됐어요");
         assertThat(blocks.get(1).toString()).contains("알 수 없음 (`20`)");
+        assertThat(blocks.get(4).toString()).doesNotContain("<!channel>");
     }
 }
