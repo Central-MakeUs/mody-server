@@ -127,7 +127,7 @@ class MypageControllerDocsTest {
                     .responseFields(commonResponseFields(
                         fieldWithPath("result.startWeightKg")
                             .type(JsonFieldType.NUMBER)
-                            .description("시작 체중 kg. 최초 체중 기록 기준이며 기록이 없으면 null")
+                            .description("이전(직전) 체중 kg. 직전 체중 기록 기준이며 기록이 1건이면 해당 기록, 없으면 null")
                             .optional(),
                         fieldWithPath("result.currentWeightKg")
                             .type(JsonFieldType.NUMBER)
