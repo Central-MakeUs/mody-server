@@ -335,23 +335,37 @@ class MypageServiceTest {
     }
 
     @Test
-    @DisplayName("체중 조회 시 시작, 현재, 목표 체중을 반환한다.")
+    @DisplayName("체중 조회 시 직전, 현재, 목표 체중을 반환한다.")
     void getWeightHistory() {
         MypageService service = service();
         given(memberRepository.findById(1L)).willReturn(Optional.of(member()));
-        given(weightRecordRepository.findTopByMemberIdAndDeletedAtIsNullOrderByRecordedOnAscCreatedAtAsc(1L))
-            .willReturn(Optional.of(
-                new WeightRecord(10L, 1L, LocalDate.of(2026, 6, 27), new BigDecimal("73.00"), BigDecimal.ZERO)
-            ));
-        given(weightRecordRepository.findTopByMemberIdAndDeletedAtIsNullOrderByRecordedOnDescCreatedAtDesc(1L))
-            .willReturn(Optional.of(
+        given(weightRecordRepository.findTop2ByMemberIdAndDeletedAtIsNullOrderByRecordedOnDescCreatedAtDescIdDesc(1L))
+            .willReturn(List.of(
+                new WeightRecord(12L, 1L, LocalDate.of(2026, 6, 29), new BigDecimal("72.00"), new BigDecimal("-0.50")),
                 new WeightRecord(11L, 1L, LocalDate.of(2026, 6, 28), new BigDecimal("72.50"), new BigDecimal("-0.50"))
             ));
 
         WeightHistoryResult result = service.getWeightHistory(1L);
 
+        assertThat(result.startWeightKg()).isEqualByComparingTo("72.50");
+        assertThat(result.currentWeightKg()).isEqualByComparingTo("72.00");
+        assertThat(result.targetWeightKg()).isEqualByComparingTo("68.0");
+    }
+
+    @Test
+    @DisplayName("체중 기록이 1건뿐이면 이전 체중과 현재 체중 모두 그 값을 반환한다.")
+    void getWeightHistoryWithSingleRecord() {
+        MypageService service = service();
+        given(memberRepository.findById(1L)).willReturn(Optional.of(member()));
+        given(weightRecordRepository.findTop2ByMemberIdAndDeletedAtIsNullOrderByRecordedOnDescCreatedAtDescIdDesc(1L))
+            .willReturn(List.of(
+                new WeightRecord(10L, 1L, LocalDate.of(2026, 6, 27), new BigDecimal("73.00"), BigDecimal.ZERO)
+            ));
+
+        WeightHistoryResult result = service.getWeightHistory(1L);
+
         assertThat(result.startWeightKg()).isEqualByComparingTo("73.00");
-        assertThat(result.currentWeightKg()).isEqualByComparingTo("72.50");
+        assertThat(result.currentWeightKg()).isEqualByComparingTo("73.00");
         assertThat(result.targetWeightKg()).isEqualByComparingTo("68.0");
     }
 
@@ -370,14 +384,12 @@ class MypageServiceTest {
     }
 
     @Test
-    @DisplayName("체중 기록이 없으면 시작 체중과 현재 체중은 비어있다.")
+    @DisplayName("체중 기록이 없으면 이전 체중과 현재 체중은 비어있다.")
     void getWeightHistoryWithoutWeightRecords() {
         MypageService service = service();
         given(memberRepository.findById(1L)).willReturn(Optional.of(member()));
-        given(weightRecordRepository.findTopByMemberIdAndDeletedAtIsNullOrderByRecordedOnAscCreatedAtAsc(1L))
-            .willReturn(Optional.empty());
-        given(weightRecordRepository.findTopByMemberIdAndDeletedAtIsNullOrderByRecordedOnDescCreatedAtDesc(1L))
-            .willReturn(Optional.empty());
+        given(weightRecordRepository.findTop2ByMemberIdAndDeletedAtIsNullOrderByRecordedOnDescCreatedAtDescIdDesc(1L))
+            .willReturn(List.of());
 
         WeightHistoryResult result = service.getWeightHistory(1L);
 

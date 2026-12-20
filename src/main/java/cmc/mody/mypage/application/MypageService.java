@@ -119,14 +119,18 @@ public class MypageService {
         return ProfileUpdateResult.of(member, imageUrlResolver.resolve(member.getProfileImageKey()));
     }
 
+    /** 최신 체중 기록 최대 2건을 읽어 이전(직전) 체중, 현재 체중, 목표 체중을 반환한다. 기록이 1건뿐이면 이전·현재 모두 그 값이다. */
     @Transactional(readOnly = true)
     public WeightHistoryResult getWeightHistory(Long memberId) {
         Member member = getMember(memberId);
-        return new WeightHistoryResult(
-            findStartWeightKg(memberId),
-            findCurrentWeightKg(memberId),
-            member.getTargetWeightKg()
-        );
+        List<WeightRecord> recent = weightRecordRepository
+            .findTop2ByMemberIdAndDeletedAtIsNullOrderByRecordedOnDescCreatedAtDescIdDesc(memberId);
+        if (recent.isEmpty()) {
+            return new WeightHistoryResult(null, null, member.getTargetWeightKg());
+        }
+        BigDecimal currentWeightKg = recent.get(0).getWeightKg();
+        BigDecimal previousWeightKg = recent.size() >= 2 ? recent.get(1).getWeightKg() : currentWeightKg;
+        return new WeightHistoryResult(previousWeightKg, currentWeightKg, member.getTargetWeightKg());
     }
 
     /** 목표 체중만 바꾼다. 온보딩 체중 설정과 달리 체중 기록은 추가하지 않는다. */
@@ -227,20 +231,6 @@ public class MypageService {
                 groupMember.updateDisplayProfileImageKey(member.getProfileImageKey());
             }
         });
-    }
-
-    private BigDecimal findStartWeightKg(Long memberId) {
-        return weightRecordRepository
-            .findTopByMemberIdAndDeletedAtIsNullOrderByRecordedOnAscCreatedAtAsc(memberId)
-            .map(WeightRecord::getWeightKg)
-            .orElse(null);
-    }
-
-    private BigDecimal findCurrentWeightKg(Long memberId) {
-        return weightRecordRepository
-            .findTopByMemberIdAndDeletedAtIsNullOrderByRecordedOnDescCreatedAtDesc(memberId)
-            .map(WeightRecord::getWeightKg)
-            .orElse(null);
     }
 
     /** 기록 날짜 당일까지의 가장 최근 기록과 비교한다. 이전 기록이 없으면 0이다. */

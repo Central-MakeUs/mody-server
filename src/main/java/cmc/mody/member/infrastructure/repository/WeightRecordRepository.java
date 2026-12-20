@@ -13,6 +13,8 @@ import org.springframework.data.repository.query.Param;
 public interface WeightRecordRepository extends JpaRepository<WeightRecord, Long> {
     Optional<WeightRecord> findTopByMemberIdAndDeletedAtIsNullOrderByRecordedOnDescCreatedAtDesc(Long memberId);
 
+    List<WeightRecord> findTop2ByMemberIdAndDeletedAtIsNullOrderByRecordedOnDescCreatedAtDescIdDesc(Long memberId);
+
     Optional<WeightRecord> findTopByMemberIdAndDeletedAtIsNullOrderByRecordedOnAscCreatedAtAsc(Long memberId);
 
     List<WeightRecord> findByMemberIdAndDeletedAtIsNullOrderByRecordedOnDescCreatedAtDesc(Long memberId);
