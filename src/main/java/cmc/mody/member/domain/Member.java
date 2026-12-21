@@ -21,6 +21,7 @@ import lombok.NoArgsConstructor;
 @Table(name = "member")
 public class Member extends BaseEntity {
     public static final int MAX_NICKNAME_LENGTH = 14;
+    public static final int MAX_PROFILE_IMAGE_KEY_LENGTH = 2048;
     private static final String PROFILE_IMAGE_KEY_PREFIX = "profiles/";
     private static final String FALLBACK_NICKNAME_PREFIX = "mody";
     private static final int FALLBACK_NICKNAME_SUFFIX_LENGTH = 10;
@@ -34,7 +35,7 @@ public class Member extends BaseEntity {
     @Column(precision = 5, scale = 2)
     private BigDecimal targetWeightKg;
 
-    @Column(name = "profile_image_key", length = 500)
+    @Column(name = "profile_image_key", length = MAX_PROFILE_IMAGE_KEY_LENGTH)
     private String profileImageKey;
 
     @Column(name = "group_onboarding_completed", nullable = false)
@@ -66,9 +67,18 @@ public class Member extends BaseEntity {
         return new Member(id, nickname, null, null, profileImageUrl);
     }
 
-    /** 소셜 가입. 제공자 닉네임이 없으면 `mody` + 회원 id 끝 10자리, 길면 최대 길이까지 자른다. */
+    /** 소셜 가입. 제공자 닉네임이 없으면 `mody` + 회원 id 끝 10자리, 길면 최대 길이까지 자른다. 프로필 이미지 URL이 너무 길면 비운다. */
     public static Member signUpWithOAuth(Long id, String providerNickname, String profileImageUrl) {
-        return oauthMember(id, oauthNickname(providerNickname, id), profileImageUrl);
+        return oauthMember(id, oauthNickname(providerNickname, id), sanitizeProfileImageKey(profileImageUrl));
+    }
+
+    private static String sanitizeProfileImageKey(String profileImageKey) {
+        if (profileImageKey == null
+            || profileImageKey.isBlank()
+            || profileImageKey.length() > MAX_PROFILE_IMAGE_KEY_LENGTH) {
+            return null;
+        }
+        return profileImageKey;
     }
 
     private static String oauthNickname(String providerNickname, Long id) {
@@ -104,8 +114,9 @@ public class Member extends BaseEntity {
     }
 
     public void updateProfileImage(String profileImageKey) {
-        if (profileImageKey != null && !profileImageKey.isBlank()) {
-            this.profileImageKey = profileImageKey;
+        String sanitized = sanitizeProfileImageKey(profileImageKey);
+        if (sanitized != null) {
+            this.profileImageKey = sanitized;
         }
     }
 
