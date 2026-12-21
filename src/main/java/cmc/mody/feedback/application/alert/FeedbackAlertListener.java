@@ -4,6 +4,8 @@ import cmc.mody.common.alert.ServerErrorAlertSender;
 import cmc.mody.feedback.application.event.FeedbackSubmittedEvent;
 import cmc.mody.member.domain.Member;
 import cmc.mody.member.infrastructure.repository.MemberRepository;
+import cmc.mody.notification.domain.MemberPushToken;
+import cmc.mody.notification.infrastructure.repository.MemberPushTokenRepository;
 import java.util.Arrays;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -22,6 +24,7 @@ import org.springframework.transaction.event.TransactionalEventListener;
 public class FeedbackAlertListener {
     private final FeedbackAlertProperties properties;
     private final MemberRepository memberRepository;
+    private final MemberPushTokenRepository memberPushTokenRepository;
     private final ServerErrorAlertSender sender;
     private final Environment environment;
 
@@ -32,12 +35,26 @@ public class FeedbackAlertListener {
                 return;
             }
             String nickname = memberRepository.findById(event.memberId()).map(Member::getNickname).orElse(null);
-            FeedbackAlertMessage.Options options =
-                new FeedbackAlertMessage.Options(environmentLabel(), properties.getConsoleBaseUrl());
+            String clientPlatform = resolveClientPlatform(event);
+            FeedbackAlertMessage.Options options = new FeedbackAlertMessage.Options(
+                environmentLabel(), properties.getConsoleBaseUrl(), clientPlatform
+            );
             sender.sendPayload(properties.getWebhookUrl(), FeedbackAlertMessage.build(event, nickname, options));
         } catch (RuntimeException exception) {
             log.warn("feedback alert failed feedbackId={} reason={}", event.feedbackId(), exception.toString());
         }
+    }
+
+    private String resolveClientPlatform(FeedbackSubmittedEvent event) {
+        String parsed = ClientPlatformParser.parseUserAgent(event.userAgent());
+        if (parsed != null) {
+            return parsed;
+        }
+        return memberPushTokenRepository
+            .findFirstByMemberIdAndEnabledTrueAndDeletedAtIsNullOrderByLastSeenAtDescIdDesc(event.memberId())
+            .map(MemberPushToken::getPlatform)
+            .map(ClientPlatformParser::fromPushPlatform)
+            .orElse(null);
     }
 
     private String environmentLabel() {

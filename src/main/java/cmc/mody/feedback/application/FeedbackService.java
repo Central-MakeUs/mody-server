@@ -34,7 +34,7 @@ public class FeedbackService {
         log.info("feedback created feedbackId={} type={} length={}",
             feedback.getId(), feedback.getFeedbackType(), feedback.getContent().length());
         events.publishEvent(new FeedbackSubmittedEvent(
-            feedback.getId(), memberId, feedback.getFeedbackType(), feedback.getContent()
+            feedback.getId(), memberId, feedback.getFeedbackType(), feedback.getContent(), command.userAgent()
         ));
         return new FeedbackCreateResult(feedback.getId());
     }

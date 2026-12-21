@@ -14,6 +14,10 @@ public interface MemberPushTokenRepository extends JpaRepository<MemberPushToken
 
     List<MemberPushToken> findByMemberIdAndEnabledTrueAndDeletedAtIsNull(Long memberId);
 
+    Optional<MemberPushToken> findFirstByMemberIdAndEnabledTrueAndDeletedAtIsNullOrderByLastSeenAtDescIdDesc(
+        Long memberId
+    );
+
     Optional<MemberPushToken> findByMemberIdAndDeviceIdAndDeletedAtIsNull(Long memberId, String deviceId);
 
     List<MemberPushToken> findByFcmTokenInAndDeletedAtIsNull(List<String> fcmTokens);
