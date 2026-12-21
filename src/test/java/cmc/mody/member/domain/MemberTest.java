@@ -100,4 +100,25 @@ class MemberTest {
         assertThat(Member.signUpWithOAuth(7_399_359_383_552L, null, null).getNickname()).isEqualTo("mody9359383552");
         assertThat(Member.signUpWithOAuth(42L, " ", null).getNickname()).isEqualTo("mody42");
     }
+
+    @Test
+    @DisplayName("소셜 가입 시 500자를 넘는 긴 프로필 URL은 허용 길이까지 저장하고, 최대 길이를 넘으면 비운다.")
+    void signUpWithOAuthHandlesLongProfileImageUrl() {
+        String longUrl = "https://lh3.googleusercontent.com/" + "a".repeat(600);
+        String tooLongUrl = "https://lh3.googleusercontent.com/" + "a".repeat(Member.MAX_PROFILE_IMAGE_KEY_LENGTH);
+
+        assertThat(Member.signUpWithOAuth(MEMBER_ID, "모디", longUrl).getProfileImageKey()).isEqualTo(longUrl);
+        assertThat(Member.signUpWithOAuth(MEMBER_ID, "모디", tooLongUrl).getProfileImageKey()).isNull();
+    }
+
+    @Test
+    @DisplayName("소셜 프로필 이미지 동기화 시 최대 길이를 넘는 URL은 무시하고 기존 이미지를 유지한다.")
+    void updateProfileImageIgnoresTooLongUrl() {
+        Member member = Member.oauthMember(MEMBER_ID, "모디", "profiles/1/old.jpg");
+        String tooLongUrl = "https://lh3.googleusercontent.com/" + "a".repeat(Member.MAX_PROFILE_IMAGE_KEY_LENGTH);
+
+        member.updateProfileImage(tooLongUrl);
+
+        assertThat(member.getProfileImageKey()).isEqualTo("profiles/1/old.jpg");
+    }
 }
