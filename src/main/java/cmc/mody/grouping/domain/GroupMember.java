@@ -40,7 +40,7 @@ public class GroupMember extends BaseEntity {
     @Column(name = "display_nickname", length = 14)
     private String displayNickname;
 
-    @Column(name = "display_profile_image_key", length = 500)
+    @Column(name = "display_profile_image_key", length = Member.MAX_PROFILE_IMAGE_KEY_LENGTH)
     private String displayProfileImageKey;
 
     @Column(name = "joined_at", nullable = false)
