@@ -12,9 +12,11 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
@@ -29,11 +31,12 @@ public class FeedbackController {
     @ResponseStatus(HttpStatus.CREATED)
     public ApiResponse<FeedbackCreateResult> createFeedback(
         @Parameter(hidden = true) @CurrentMember Long memberId,
+        @RequestHeader(value = HttpHeaders.USER_AGENT, required = false) String userAgent,
         @Valid @RequestBody FeedbackCreateRequest request
     ) {
         return ApiResponse.created(feedbackService.createFeedback(
             memberId,
-            new FeedbackCreateCommand(request.feedbackType(), request.content())
+            new FeedbackCreateCommand(request.feedbackType(), request.content(), userAgent)
         ));
     }
 

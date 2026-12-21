@@ -86,13 +86,14 @@ class FeedbackServiceTest {
     }
 
     @Test
-    @DisplayName("의견을 저장하면 Slack 알림용 접수 이벤트를 발행한다.")
+    @DisplayName("의견을 저장하면 User-Agent를 포함한 Slack 알림용 접수 이벤트를 발행한다.")
     void publishSubmittedEvent() {
+        String ua = "Mody/1.2.2 (com.jagsim.mody; build:2; iOS 27.2.1) Alamofire/5.12.2";
         FeedbackCreateResult result = feedbackService.createFeedback(MEMBER_ID,
-            new FeedbackCreateCommand(FeedbackType.FEATURE_REQUEST, "  다크 모드가 있으면 좋겠어요 "));
+            new FeedbackCreateCommand(FeedbackType.FEATURE_REQUEST, "  다크 모드가 있으면 좋겠어요 ", ua));
 
         assertThat(events.stream(FeedbackSubmittedEvent.class)).containsExactly(new FeedbackSubmittedEvent(
-            result.feedbackId(), MEMBER_ID, FeedbackType.FEATURE_REQUEST, "다크 모드가 있으면 좋겠어요"
+            result.feedbackId(), MEMBER_ID, FeedbackType.FEATURE_REQUEST, "다크 모드가 있으면 좋겠어요", ua
         ));
     }
 }

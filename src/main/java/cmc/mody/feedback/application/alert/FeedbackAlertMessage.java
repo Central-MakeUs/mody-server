@@ -11,6 +11,7 @@ import org.springframework.util.StringUtils;
 /** 의견 접수 Slack Block Kit 메시지. 회원이 쓴 내용은 Slack 서식으로 해석되지 않도록 이스케이프한다. */
 public final class FeedbackAlertMessage {
     static final String UNKNOWN_NICKNAME = "알 수 없음";
+    static final String UNKNOWN_PLATFORM = "알 수 없음";
     static final String COLOR_BUG = "#DC2626";
     static final String COLOR_FEATURE_REQUEST = "#2563EB";
     static final String COLOR_IMPROVEMENT = "#16A34A";
@@ -18,8 +19,11 @@ public final class FeedbackAlertMessage {
     static final String COLOR_NON_PROD = "#F59E0B";
     private static final int MAX_CONTENT_LENGTH = 2900;
 
-    /** 환경 이름과 운영 콘솔 주소(없으면 버튼 생략). */
-    public record Options(String environment, String consoleBaseUrl) {
+    /** 환경 이름, 운영 콘솔 주소(없으면 버튼 생략), 클라이언트 플랫폼·앱 버전(없으면 대체 문구). */
+    public record Options(String environment, String consoleBaseUrl, String clientPlatform) {
+        public Options(String environment, String consoleBaseUrl) {
+            this(environment, consoleBaseUrl, null);
+        }
     }
 
     private FeedbackAlertMessage() {
@@ -27,6 +31,9 @@ public final class FeedbackAlertMessage {
 
     public static Map<String, Object> build(FeedbackSubmittedEvent event, String nickname, Options options) {
         String displayNickname = StringUtils.hasText(nickname) ? nickname : UNKNOWN_NICKNAME;
+        String displayPlatform = StringUtils.hasText(options.clientPlatform())
+            ? options.clientPlatform()
+            : UNKNOWN_PLATFORM;
         boolean prod = isProd(options.environment());
 
         List<Map<String, Object>> blocks = new ArrayList<>();
@@ -34,7 +41,7 @@ public final class FeedbackAlertMessage {
         blocks.add(metaFieldsBlock(event, displayNickname));
         blocks.add(Map.of("type", "divider"));
         blocks.add(contentBlock(event.content()));
-        blocks.add(contextBlock(event.feedbackId(), options.environment(), prod));
+        blocks.add(contextBlock(event.feedbackId(), options.environment(), displayPlatform, prod));
         if (StringUtils.hasText(options.consoleBaseUrl())) {
             blocks.add(consoleActionBlock(options.consoleBaseUrl()));
         }
@@ -44,7 +51,7 @@ public final class FeedbackAlertMessage {
         attachment.put("blocks", blocks);
 
         Map<String, Object> payload = new LinkedHashMap<>();
-        payload.put("text", fallbackText(event, displayNickname, options.environment(), prod));
+        payload.put("text", fallbackText(event, displayNickname, options, displayPlatform));
         payload.put("attachments", List.of(attachment));
         return payload;
     }
@@ -97,10 +104,14 @@ public final class FeedbackAlertMessage {
         );
     }
 
-    private static Map<String, Object> contextBlock(Long feedbackId, String environment, boolean prod) {
+    private static Map<String, Object> contextBlock(
+        Long feedbackId, String environment, String displayPlatform, boolean prod
+    ) {
         String text = prod
-            ? "<!channel> · 환경: `%s` · 의견 ID: `#%d`".formatted(environment, feedbackId)
-            : "환경: `%s` · 의견 ID: `#%d`".formatted(environment, feedbackId);
+            ? "<!channel> · 환경: `%s` · 플랫폼: `%s` · 의견 ID: `#%d`".formatted(
+                environment, escape(displayPlatform), feedbackId)
+            : "환경: `%s` · 플랫폼: `%s` · 의견 ID: `#%d`".formatted(
+                environment, escape(displayPlatform), feedbackId);
         return Map.of(
             "type", "context",
             "elements", List.of(
@@ -126,11 +137,11 @@ public final class FeedbackAlertMessage {
     }
 
     private static String fallbackText(
-        FeedbackSubmittedEvent event, String displayNickname, String environment, boolean prod
+        FeedbackSubmittedEvent event, String displayNickname, Options options, String displayPlatform
     ) {
-        String prefix = prod ? "<!channel> " : "";
-        return "%s[%s] 새 고객 의견 (%s) · %s".formatted(
-            prefix, environment, event.feedbackType().label(), displayNickname);
+        String prefix = isProd(options.environment()) ? "<!channel> " : "";
+        return "%s[%s] 새 고객 의견 (%s) · %s (%s)".formatted(
+            prefix, options.environment(), event.feedbackType().label(), displayNickname, displayPlatform);
     }
 
     private static String escape(String text) {
