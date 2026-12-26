@@ -56,7 +56,7 @@ DELETE /api/v1/groups/{groupId}/members/me
 
 ```json
 {
-  "code": "012345"
+  "code": "ABCD2345"
 }
 ```
 
@@ -76,8 +76,7 @@ DELETE /api/v1/groups/{groupId}/members/me
 
 - `mody_group`
   - `id`: 내부 그룹 id.
-  - `code`: 앞자리 0을 포함할 수 있는 숫자 6자리 문자열.
-  - `legacy_code`: 변환 전 코드. 기존 링크의 그룹 조회에 사용한다.
+  - `code`: 8자리 영문 대문자/숫자 그룹 코드.
   - `name`: 그룹명, 최대 30자.
 - `group_member`
   - `member_id`: 회원 id 논리 참조.
@@ -102,8 +101,8 @@ DELETE /api/v1/groups/{groupId}/members/me
 
 1. `@CurrentMember`가 access token에서 회원 id를 추출한다.
 2. 생성/참여 API는 회원 존재 여부와 참여 그룹 수 4개 제한을 확인한다.
-3. 그룹 코드는 숫자 6자리로 생성하고, 삭제된 그룹을 포함해 기존 코드와 중복되면 다시 생성한다.
-   - 그룹 참여 요청은 숫자 6자리 코드와 변환 전 8자리 초대 코드를 모두 받는다.
+3. 그룹 코드는 8자리 영문 대문자/숫자로 생성하고, 활성 그룹 코드와 중복되면 재시도한다.
+   - 혼동을 줄이기 위해 `I`, `O`, `0`, `1`은 자동 생성 문자셋에서 제외한다.
 4. 그룹 생성 시 `mody_group`을 저장하고 생성자를 `group_member`로 함께 저장한다.
 5. 그룹 참여 시 코드로 그룹을 찾는다.
 6. 이미 참여 중인지, 회원당 그룹 수와 그룹 정원이 초과되지 않았는지 확인한다.
@@ -155,11 +154,3 @@ DELETE /api/v1/groups/{groupId}/members/me
 
 - `docs/erd/ERD-0001-initial-domain-model.md`
 - `docs/adr/ADR-0015-group-member-unread-record-count.md`
-
-### 숫자 초대 코드 전환
-
-- V34는 기존 숫자 6자리 코드를 유지하고, 나머지 그룹에 미사용 숫자 6자리 코드를 배정한다. 변환 전 코드는
-  `legacy_code`로 보관하며 그룹 ID와 소속 관계는 그대로 유지한다.
-- 전환 배포 전에 앱의 가입 입력과 딥링크에서 숫자 6자리 코드를 문자열로 처리하는지 확인한다.
-- 기존 서버는 8자리 코드를 계속 발급하고 6자리 입력을 거부하므로, 전환 시 기존 인스턴스의 그룹 생성·가입을
-  일시 중지한 뒤 마이그레이션과 서버 전환을 진행한다.

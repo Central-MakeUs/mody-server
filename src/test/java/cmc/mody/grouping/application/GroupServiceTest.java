@@ -137,7 +137,7 @@ class GroupServiceTest {
         given(memberRepository.findById(1L)).willReturn(Optional.of(member));
         given(groupMemberRepository.countByMemberIdAndGroupMemberStatusAndDeletedAtIsNull(1L, GroupMemberStatus.JOINED))
             .willReturn(0L);
-        given(modyGroupRepository.existsByCode(any(String.class))).willReturn(false);
+        given(modyGroupRepository.existsByCodeAndDeletedAtIsNull(any(String.class))).willReturn(false);
         given(idGenerator.nextId()).willReturn(10L, 20L);
         given(modyGroupRepository.save(any(ModyGroup.class))).willAnswer(invocation -> invocation.getArgument(0));
 
@@ -145,7 +145,7 @@ class GroupServiceTest {
 
         assertThat(result.groupId()).isEqualTo(10L);
         assertThat(result.name()).isEqualTo("모디 그룹");
-        assertThat(result.code()).matches("[0-9]{6}");
+        assertThat(result.code()).hasSize(8);
         then(modyGroupRepository).should().save(groupCaptor.capture());
         then(groupMemberRepository).should().save(groupMemberCaptor.capture());
         assertThat(groupCaptor.getValue().getCode()).isEqualTo(result.code());
@@ -162,9 +162,9 @@ class GroupServiceTest {
     void joinGroup() {
         GroupService service = service();
         Member member = member();
-        ModyGroup group = new ModyGroup(10L, "012345", "모디 그룹");
+        ModyGroup group = new ModyGroup(10L, "ABCD2345", "모디 그룹");
         given(memberRepository.findById(1L)).willReturn(Optional.of(member));
-        given(modyGroupRepository.findByLegacyCodeAndDeletedAtIsNull("ABCD2345")).willReturn(Optional.of(group));
+        given(modyGroupRepository.findByCodeAndDeletedAtIsNull("ABCD2345")).willReturn(Optional.of(group));
         given(groupMemberRepository.existsByMemberIdAndGroupIdAndGroupMemberStatusAndDeletedAtIsNull(
             1L,
             10L,
@@ -178,7 +178,7 @@ class GroupServiceTest {
 
         GroupJoinResult result = service.joinGroup(1L, new GroupJoinCommand("ABCD2345"));
 
-        assertThat(result).isEqualTo(new GroupJoinResult(10L, "012345", "모디 그룹", 8));
+        assertThat(result).isEqualTo(new GroupJoinResult(10L, "ABCD2345", "모디 그룹", 8));
         then(groupMemberRepository).should().save(groupMemberCaptor.capture());
         assertThat(groupMemberCaptor.getValue().getGroupId()).isEqualTo(10L);
         assertThat(member.isGroupOnboardingCompleted()).isTrue();
