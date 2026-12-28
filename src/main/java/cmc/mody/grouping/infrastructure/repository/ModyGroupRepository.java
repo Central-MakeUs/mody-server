@@ -10,9 +10,11 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface ModyGroupRepository extends JpaRepository<ModyGroup, Long> {
-    boolean existsByCodeAndDeletedAtIsNull(String code);
+    boolean existsByCode(String code);
 
     Optional<ModyGroup> findByCodeAndDeletedAtIsNull(String code);
+
+    Optional<ModyGroup> findByLegacyCodeAndDeletedAtIsNull(String code);
 
     List<ModyGroup> findByDeletedAtIsNullOrderByCreatedAtDesc();
 
