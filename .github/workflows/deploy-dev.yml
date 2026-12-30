@@ -44,7 +44,7 @@ jobs:
           docker push ${{ secrets.DOCKER_REPO }}:dev
 
       - name: Deploy to dev server
-        uses: appleboy/ssh-action@master
+        uses: appleboy/ssh-action@v1.2.0
         with:
           host: ${{ secrets.HOST }}
           username: kminseok5167
