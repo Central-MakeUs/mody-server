@@ -69,7 +69,7 @@ jobs:
       # 새 색상이 /health 를 통과해야 nginx 를 전환한다. 실패하면 기존 색상이 계속 서비스한다.
       - name: Blue-green deploy to prod server
         if: ${{ github.event_name == 'push' || inputs.deploy }}
-        uses: appleboy/ssh-action@master
+        uses: appleboy/ssh-action@v1.2.0
         with:
           host: ${{ secrets.PROD_HOST }}
           username: kminseok5167
